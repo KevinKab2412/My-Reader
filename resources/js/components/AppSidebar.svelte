@@ -1,25 +1,27 @@
 <script lang="ts">
-    import { Link } from '@inertiajs/svelte';
-    import BookOpen from '@lucide/svelte/icons/book-open';
-    import FolderGit2 from '@lucide/svelte/icons/folder-git-2';
-    import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+    import { Link, page } from '@inertiajs/svelte';
+    import FileText from '@lucide/svelte/icons/file-text';
+    import House from '@lucide/svelte/icons/house';
+    import Library from '@lucide/svelte/icons/library';
+    import Rss from '@lucide/svelte/icons/rss';
+    import Settings2 from '@lucide/svelte/icons/settings-2';
+    import Youtube from '@lucide/svelte/icons/circle-play';
     import type { Snippet } from 'svelte';
     import AppLogo from '@/components/AppLogo.svelte';
-    import NavFooter from '@/components/NavFooter.svelte';
-    import NavMain from '@/components/NavMain.svelte';
     import NavUser from '@/components/NavUser.svelte';
     import {
         Sidebar,
         SidebarContent,
         SidebarFooter,
+        SidebarGroup,
+        SidebarGroupLabel,
         SidebarHeader,
         SidebarMenu,
         SidebarMenuButton,
         SidebarMenuItem,
     } from '@/components/ui/sidebar';
-    import { toUrl } from '@/lib/utils';
-    import { dashboard } from '@/routes';
-    import type { NavItem } from '@/types';
+    import { dashboard, feed, library } from '@/routes';
+    import { index as manageFeeds } from '@/routes/feeds';
 
     let {
         children,
@@ -27,24 +29,65 @@
         children?: Snippet;
     } = $props();
 
-    const mainNavItems: NavItem[] = [
-        {
-            title: 'Dashboard',
-            href: dashboard(),
-            icon: LayoutGrid,
-        },
-    ];
+    type Entry = {
+        title: string;
+        href: string;
+        icon: typeof House;
+        indent?: boolean;
+        isActive: (path: string, kind: string | null) => boolean;
+        badge?: () => number;
+    };
 
-    const footerNavItems: NavItem[] = [
+    const current = $derived.by(() => {
+        const url = new URL(page.url, 'http://localhost');
+
+        return { path: url.pathname, kind: url.searchParams.get('kind') };
+    });
+
+    const sections: { label: string; entries: Entry[] }[] = [
         {
-            title: 'Repository',
-            href: 'https://github.com/laravel/svelte-starter-kit',
-            icon: FolderGit2,
-        },
-        {
-            title: 'Documentation',
-            href: 'https://laravel.com/docs/starter-kits#svelte',
-            icon: BookOpen,
+            label: 'Reader',
+            entries: [
+                {
+                    title: 'Home',
+                    href: dashboard.url(),
+                    icon: House,
+                    isActive: (path) => path === dashboard.url(),
+                },
+                {
+                    title: 'Library',
+                    href: library.url(),
+                    icon: Library,
+                    isActive: (path, kind) => path === library.url() && !kind,
+                },
+                {
+                    title: 'Articles',
+                    href: library.url({ query: { kind: 'article' } }),
+                    icon: FileText,
+                    indent: true,
+                    isActive: (path, kind) => path === library.url() && kind === 'article',
+                },
+                {
+                    title: 'Videos',
+                    href: library.url({ query: { kind: 'video' } }),
+                    icon: Youtube,
+                    indent: true,
+                    isActive: (path, kind) => path === library.url() && kind === 'video',
+                },
+                {
+                    title: 'Feed',
+                    href: feed.url(),
+                    icon: Rss,
+                    isActive: (path) => path === feed.url(),
+                    badge: () => Number(page.props.feedCount ?? 0),
+                },
+                {
+                    title: 'Manage feeds',
+                    href: manageFeeds.url(),
+                    icon: Settings2,
+                    isActive: (path) => path.startsWith(manageFeeds.url()),
+                },
+            ],
         },
     ];
 </script>
@@ -55,11 +98,7 @@
             <SidebarMenuItem>
                 <SidebarMenuButton size="lg" asChild>
                     {#snippet children(props)}
-                        <Link
-                            {...props}
-                            href={toUrl(dashboard())}
-                            class={props.class}
-                        >
+                        <Link {...props} href={dashboard.url()} class={props.class}>
                             <AppLogo />
                         </Link>
                     {/snippet}
@@ -69,11 +108,43 @@
     </SidebarHeader>
 
     <SidebarContent>
-        <NavMain items={mainNavItems} />
+        {#each sections as section (section.label)}
+            <SidebarGroup class="px-2 py-0">
+                <SidebarGroupLabel>{section.label}</SidebarGroupLabel>
+                <SidebarMenu>
+                    {#each section.entries as entry (entry.href)}
+                        <SidebarMenuItem>
+                            <SidebarMenuButton
+                                asChild
+                                isActive={entry.isActive(current.path, current.kind)}
+                                tooltip={entry.title}
+                            >
+                                {#snippet children(props)}
+                                    <Link
+                                        {...props}
+                                        href={entry.href}
+                                        class={`${props.class} ${entry.indent ? 'pl-6' : ''}`}
+                                    >
+                                        <entry.icon class="size-4 shrink-0" />
+                                        <span class="flex-1">{entry.title}</span>
+                                        {#if entry.badge && entry.badge() > 0}
+                                            <span
+                                                class="rounded-full bg-sidebar-accent px-1.5 text-xs tabular-nums text-sidebar-accent-foreground"
+                                            >
+                                                {entry.badge()}
+                                            </span>
+                                        {/if}
+                                    </Link>
+                                {/snippet}
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    {/each}
+                </SidebarMenu>
+            </SidebarGroup>
+        {/each}
     </SidebarContent>
 
     <SidebarFooter>
-        <NavFooter items={footerNavItems} />
         <NavUser />
     </SidebarFooter>
 </Sidebar>

@@ -1,11 +1,42 @@
 <?php
 
+use App\Http\Controllers\FeedController;
+use App\Http\Controllers\FeedInboxController;
+use App\Http\Controllers\FeedItemsActionController;
+use App\Http\Controllers\HighlightController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\ItemController;
+use App\Http\Controllers\ItemTranscriptController;
+use App\Http\Controllers\LibraryController;
+use App\Http\Controllers\SaveController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'Dashboard')->name('dashboard');
+    Route::get('dashboard', HomeController::class)->name('dashboard');
+    Route::get('library', LibraryController::class)->name('library');
+
+    Route::post('items', [ItemController::class, 'store'])->name('items.store');
+    Route::get('items/{item}', [ItemController::class, 'show'])->name('items.show');
+    Route::patch('items/{item}', [ItemController::class, 'update'])->name('items.update');
+    Route::delete('items/{item}', [ItemController::class, 'destroy'])->name('items.destroy');
+    Route::put('items/{item}/transcript', [ItemTranscriptController::class, 'update'])->name('items.transcript.update');
+
+    Route::post('items/{item}/highlights', [HighlightController::class, 'store'])->name('highlights.store');
+    Route::patch('highlights/{highlight}', [HighlightController::class, 'update'])->name('highlights.update');
+    Route::delete('highlights/{highlight}', [HighlightController::class, 'destroy'])->name('highlights.destroy');
+
+    Route::get('feed', FeedInboxController::class)->name('feed');
+    Route::get('feeds', [FeedController::class, 'index'])->name('feeds.index');
+    Route::post('feeds', [FeedController::class, 'store'])->name('feeds.store');
+    Route::get('feeds/{feed}', [FeedController::class, 'show'])->name('feeds.show');
+    Route::post('feeds/{feed}/refresh', [FeedController::class, 'refresh'])->name('feeds.refresh');
+    Route::delete('feeds/{feed}', [FeedController::class, 'destroy'])->name('feeds.destroy');
+    Route::post('feeds/{feed}/items/action', FeedItemsActionController::class)->name('feeds.items.action');
+
+    Route::get('save', [SaveController::class, 'create'])->name('save');
+    Route::get('save/{item}', [SaveController::class, 'show'])->name('save.done');
 });
 
 require __DIR__.'/settings.php';

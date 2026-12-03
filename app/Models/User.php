@@ -7,6 +7,7 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -46,5 +47,34 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * @return HasMany<Item, $this>
+     */
+    public function items(): HasMany
+    {
+        return $this->hasMany(Item::class);
+    }
+
+    /**
+     * @return HasMany<Feed, $this>
+     */
+    public function feeds(): HasMany
+    {
+        return $this->hasMany(Feed::class);
+    }
+
+    /**
+     * The secret the bookmarklet carries, so only it can save pages without a click in the save window.
+     */
+    public function bookmarkletToken(): string
+    {
+        return hash_hmac('sha256', 'bookmarklet|'.$this->getKey(), (string) config('app.key'));
+    }
+
+    public function hasBookmarkletToken(?string $token): bool
+    {
+        return $token !== null && hash_equals($this->bookmarkletToken(), $token);
     }
 }

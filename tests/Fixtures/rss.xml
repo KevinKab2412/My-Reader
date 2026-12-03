@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<channel>
+    <title>Slow Kitchen</title>
+    <link>https://slow.example</link>
+    <item>
+        <title>The Quiet Craft of Bread</title>
+        <link>https://slow.example/bread</link>
+        <guid>https://slow.example/?p=2</guid>
+        <pubDate>Tue, 01 Dec 2026 09:00:00 GMT</pubDate>
+        <dc:creator>Ada Baker</dc:creator>
+        <description>Why patient dough makes better loaves.</description>
+        <content:encoded><![CDATA[<p>Good bread asks for patience.</p><img src="https://slow.example/images/bread.jpg"><script>alert(1)</script>]]></content:encoded>
+    </item>
+    <item>
+        <title>Soup for Winter</title>
+        <link>/soup</link>
+        <guid>https://slow.example/?p=1</guid>
+        <pubDate>Mon, 30 Nov 2026 09:00:00 GMT</pubDate>
+        <description>A warming bowl.</description>
+    </item>
+</channel>
+</rss>

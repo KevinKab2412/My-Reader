@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <link rel="self" href="http://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv"/>
+ <id>yt:channel:abcdefghijklmnopqrstuv</id>
+ <title>Bread Channel</title>
+ <link rel="alternate" href="https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv"/>
+ <entry>
+  <id>yt:video:aaaaaaaaaaa</id>
+  <yt:videoId>aaaaaaaaaaa</yt:videoId>
+  <title>Shaping a Boule</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=aaaaaaaaaaa"/>
+  <author><name>Bread Channel</name></author>
+  <published>2026-12-02T10:00:00+00:00</published>
+  <media:group>
+   <media:title>Shaping a Boule</media:title>
+   <media:thumbnail url="https://i1.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg" width="480" height="360"/>
+   <media:description>How to shape a round loaf.</media:description>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:bbbbbbbbbbb</id>
+  <yt:videoId>bbbbbbbbbbb</yt:videoId>
+  <title>Scoring Patterns</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=bbbbbbbbbbb"/>
+  <author><name>Bread Channel</name></author>
+  <published>2026-12-01T10:00:00+00:00</published>
+  <media:group>
+   <media:thumbnail url="https://i1.ytimg.com/vi/bbbbbbbbbbb/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Four simple patterns.</media:description>
+  </media:group>
+ </entry>
+</feed>

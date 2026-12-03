@@ -141,3 +141,100 @@
         @apply bg-background text-foreground;
     }
 }
+
+/* Reader view: cleaned article HTML and video transcripts. */
+@layer components {
+    .reader-content {
+        font-family: ui-serif, Georgia, Cambria, 'Times New Roman', serif;
+        font-size: 1.125rem;
+        line-height: 1.75;
+        overflow-wrap: break-word;
+    }
+
+    .reader-content :where(p, ul, ol, blockquote, pre, figure, table) {
+        margin-block: 1em;
+    }
+
+    .reader-content :where(h1, h2, h3, h4, h5, h6) {
+        font-family: var(--font-sans);
+        font-weight: 600;
+        line-height: 1.3;
+        margin-block: 1.6em 0.6em;
+    }
+
+    .reader-content h1 {
+        font-size: 1.6em;
+    }
+    .reader-content h2 {
+        font-size: 1.35em;
+    }
+    .reader-content h3 {
+        font-size: 1.15em;
+    }
+
+    .reader-content a {
+        color: var(--primary);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+    }
+
+    .reader-content :where(ul, ol) {
+        padding-left: 1.5em;
+    }
+    .reader-content ul {
+        list-style: disc;
+    }
+    .reader-content ol {
+        list-style: decimal;
+    }
+
+    .reader-content blockquote {
+        border-left: 3px solid var(--border);
+        padding-left: 1em;
+        color: var(--muted-foreground);
+    }
+
+    .reader-content :where(img, video, iframe) {
+        max-width: 100%;
+        height: auto;
+        border-radius: var(--radius-md);
+        margin-inline: auto;
+    }
+
+    .reader-content figcaption {
+        font-size: 0.85em;
+        color: var(--muted-foreground);
+        text-align: center;
+    }
+
+    .reader-content pre {
+        overflow-x: auto;
+        padding: 1em;
+        border-radius: var(--radius-md);
+        background: var(--muted);
+        font-size: 0.85em;
+    }
+
+    .reader-content code {
+        font-size: 0.9em;
+    }
+
+    .reader-content table {
+        display: block;
+        overflow-x: auto;
+        font-size: 0.9em;
+    }
+
+    .reader-content :where(td, th) {
+        border: 1px solid var(--border);
+        padding: 0.3em 0.6em;
+    }
+}
+
+::highlight(reader-highlight) {
+    background-color: rgb(253 224 71 / 0.55);
+}
+
+::highlight(reader-highlight-active) {
+    background-color: rgb(250 204 21 / 0.9);
+}

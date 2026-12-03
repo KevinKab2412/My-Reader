@@ -17,6 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
+        // Highlight anchors must keep their exact whitespace to match the saved text.
+        $middleware->trimStrings(except: ['quote', 'prefix', 'suffix']);
+
         $middleware->web(append: [
             HandleAppearance::class,
             HandleInertiaRequests::class,
