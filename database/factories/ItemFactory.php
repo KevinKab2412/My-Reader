@@ -28,7 +28,7 @@ class ItemFactory extends Factory
             'user_id' => User::factory(),
             'url' => fake()->unique()->url(),
             'kind' => ItemKind::Article,
-            'location' => ItemLocation::Inbox,
+            'location' => ItemLocation::Library,
             'fetch_status' => FetchStatus::Ready,
             'title' => fake()->sentence(),
             'excerpt' => Str::limit($paragraph, 200),
@@ -59,7 +59,7 @@ class ItemFactory extends Factory
             'user_id' => $feed->user_id,
             'feed_id' => $feed->id,
             'guid' => fake()->uuid(),
-            'location' => ItemLocation::Feed,
+            'location' => ItemLocation::Library,
             'site_name' => $feed->title,
         ]);
     }

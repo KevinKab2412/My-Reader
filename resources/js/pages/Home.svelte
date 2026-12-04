@@ -40,7 +40,7 @@
 
     <section class="rounded-xl border">
         <header class="flex items-center justify-between border-b px-4 py-3">
-            <h2 class="font-medium">Continue reading</h2>
+            <h2 class="font-medium">Latest in your library</h2>
             <Link href={library.url()} class="text-sm text-primary hover:underline">Open library</Link>
         </header>
         {#each items as item (item.id)}

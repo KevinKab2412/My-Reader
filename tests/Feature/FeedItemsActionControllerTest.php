@@ -5,10 +5,10 @@ use App\Models\Feed;
 use App\Models\Item;
 use App\Models\User;
 
-it('archives all of one feed\'s current items and nothing else', function () {
+it('archives all of one feed\'s items in the library and nothing else', function () {
     $feed = Feed::factory()->create();
     $current = Item::factory()->fromFeed($feed)->count(3)->create();
-    $alreadyKept = Item::factory()->fromFeed($feed)->location(ItemLocation::Later)->create();
+    $alreadyArchived = Item::factory()->fromFeed($feed)->location(ItemLocation::Archive)->create(['location_changed_at' => now()->subWeek()]);
     $otherFeedItem = Item::factory()->fromFeed(Feed::factory()->for($feed->user)->create())->create();
 
     $this->actingAs($feed->user)
@@ -17,37 +17,34 @@ it('archives all of one feed\'s current items and nothing else', function () {
         ->assertInertiaFlash('toast.message', 'Archived 3 items.');
 
     $current->each(fn (Item $item) => expect($item->fresh()->location)->toBe(ItemLocation::Archive));
-    expect($alreadyKept->fresh()->location)->toBe(ItemLocation::Later)
-        ->and($otherFeedItem->fresh()->location)->toBe(ItemLocation::Feed);
+    expect($alreadyArchived->fresh()->location_changed_at->isBefore(now()->subDay()))->toBeTrue()
+        ->and($otherFeedItem->fresh()->location)->toBe(ItemLocation::Library);
 });
 
-it('deletes all of one feed\'s current items', function () {
+it('deletes all of one feed\'s items in the library', function () {
     $feed = Feed::factory()->create();
     Item::factory()->fromFeed($feed)->count(2)->create();
     $otherFeedItem = Item::factory()->fromFeed(Feed::factory()->for($feed->user)->create())->create();
 
     $this->actingAs($feed->user)->post(route('feeds.items.action', $feed), ['action' => 'delete', 'scope' => 'all']);
 
-    expect($feed->unprocessedItems()->count())->toBe(0)
+    expect($feed->libraryItems()->count())->toBe(0)
         ->and($feed->items()->onlyTrashed()->count())->toBe(2);
     $this->assertNotSoftDeleted($otherFeedItem);
 });
 
-it('applies an action to only the selected items', function (string $action, ItemLocation $expected) {
+it('archives only the selected items', function () {
     $feed = Feed::factory()->create();
     [$first, $second, $untouched] = Item::factory()->fromFeed($feed)->count(3)->create();
 
     $this->actingAs($feed->user)->post(route('feeds.items.action', $feed), [
-        'action' => $action, 'scope' => 'selected', 'ids' => [$first->id, $second->id],
+        'action' => 'archive', 'scope' => 'selected', 'ids' => [$first->id, $second->id],
     ]);
 
-    expect($first->fresh()->location)->toBe($expected)
-        ->and($second->fresh()->location)->toBe($expected)
-        ->and($untouched->fresh()->location)->toBe(ItemLocation::Feed);
-})->with([
-    'keep' => ['keep', ItemLocation::Later],
-    'archive' => ['archive', ItemLocation::Archive],
-]);
+    expect($first->fresh()->location)->toBe(ItemLocation::Archive)
+        ->and($second->fresh()->location)->toBe(ItemLocation::Archive)
+        ->and($untouched->fresh()->location)->toBe(ItemLocation::Library);
+});
 
 it('deletes only the selected items', function () {
     $feed = Feed::factory()->create();
@@ -85,10 +82,10 @@ it('rejects an unknown action', function () {
     $item = Item::factory()->fromFeed($feed)->create();
 
     $this->actingAs($feed->user)
-        ->post(route('feeds.items.action', $feed), ['action' => 'publish', 'scope' => 'all'])
+        ->post(route('feeds.items.action', $feed), ['action' => 'keep', 'scope' => 'all'])
         ->assertSessionHasErrors('action');
 
-    expect($item->fresh()->location)->toBe(ItemLocation::Feed);
+    expect($item->fresh()->location)->toBe(ItemLocation::Library);
 });
 
 it('returns 404 for another user\'s feed', function () {

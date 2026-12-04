@@ -14,7 +14,7 @@ class UpdateItemRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'location' => ['sometimes', Rule::enum(ItemLocation::class)->only(ItemLocation::library())],
+            'location' => ['sometimes', Rule::enum(ItemLocation::class)],
             'note' => ['sometimes', 'nullable', 'string', 'max:20000'],
         ];
     }

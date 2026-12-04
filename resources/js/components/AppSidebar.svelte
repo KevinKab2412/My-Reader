@@ -3,7 +3,6 @@
     import FileText from '@lucide/svelte/icons/file-text';
     import House from '@lucide/svelte/icons/house';
     import Library from '@lucide/svelte/icons/library';
-    import Rss from '@lucide/svelte/icons/rss';
     import Settings2 from '@lucide/svelte/icons/settings-2';
     import Youtube from '@lucide/svelte/icons/circle-play';
     import type { Snippet } from 'svelte';
@@ -20,7 +19,7 @@
         SidebarMenuButton,
         SidebarMenuItem,
     } from '@/components/ui/sidebar';
-    import { dashboard, feed, library } from '@/routes';
+    import { dashboard, library } from '@/routes';
     import { index as manageFeeds } from '@/routes/feeds';
 
     let {
@@ -73,13 +72,6 @@
                     icon: Youtube,
                     indent: true,
                     isActive: (path, kind) => path === library.url() && kind === 'video',
-                },
-                {
-                    title: 'Feed',
-                    href: feed.url(),
-                    icon: Rss,
-                    isActive: (path) => path === feed.url(),
-                    badge: () => Number(page.props.feedCount ?? 0),
                 },
                 {
                     title: 'Manage feeds',

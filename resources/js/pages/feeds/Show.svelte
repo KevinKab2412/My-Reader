@@ -3,7 +3,6 @@
     import Archive from '@lucide/svelte/icons/archive';
     import ExternalLink from '@lucide/svelte/icons/external-link';
     import RefreshCw from '@lucide/svelte/icons/refresh-cw';
-    import Star from '@lucide/svelte/icons/star';
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import AppHead from '@/components/AppHead.svelte';
     import ItemRow from '@/components/reader/ItemRow.svelte';
@@ -30,18 +29,18 @@
 
     const selectedIds = $derived(items.data.filter((item) => selected[item.id]).map((item) => item.id));
     const allSelected = $derived(items.data.length > 0 && selectedIds.length === items.data.length);
-    const total = $derived(feed.unprocessed_count ?? items.data.length);
+    const total = $derived(feed.library_count ?? items.data.length);
 
     function toggleAll() {
         const value = !allSelected;
         selected = Object.fromEntries(items.data.map((item) => [item.id, value]));
     }
 
-    function run(action: 'keep' | 'archive' | 'delete', scope: 'all' | 'selected') {
+    function run(action: 'archive' | 'delete', scope: 'all' | 'selected') {
         const count = scope === 'all' ? total : selectedIds.length;
-        const verb = { keep: 'Keep', archive: 'Archive', delete: 'Delete' }[action];
+        const verb = { archive: 'Archive', delete: 'Delete' }[action];
 
-        if (scope === 'all' && !confirm(`${verb} all ${count} current items from ${feed.title}?`)) {
+        if (scope === 'all' && !confirm(`${verb} all ${count} of ${feed.title}'s items in your library?`)) {
             return;
         }
 
@@ -58,7 +57,7 @@
     }
 
     function unsubscribe() {
-        if (confirm(`Unsubscribe from ${feed.title}? Its unprocessed items will be removed; anything you kept stays in your library.`)) {
+        if (confirm(`Unsubscribe from ${feed.title}? Its posts already in your library stay there.`)) {
             router.delete(destroy.url(feed.id));
         }
     }
@@ -71,7 +70,7 @@
         <div class="min-w-0">
             <h1 class="truncate text-xl font-semibold">{feed.title}</h1>
             <p class="text-sm text-muted-foreground">
-                {total} current {total === 1 ? 'item' : 'items'} · checked {formatDate(feed.last_fetched_at) || 'never'}
+                {total} {total === 1 ? 'item' : 'items'} in your library · checked {formatDate(feed.last_fetched_at) || 'never'}
                 {#if feed.site_url}
                     · <a href={feed.site_url} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 hover:underline">site <ExternalLink class="size-3" /></a>
                 {/if}
@@ -96,7 +95,6 @@
             </label>
             <div class="ml-auto flex flex-wrap gap-2">
                 {#if selectedIds.length > 0}
-                    <Button size="sm" variant="outline" disabled={busy} onclick={() => run('keep', 'selected')}><Star class="size-4" /> Keep</Button>
                     <Button size="sm" variant="outline" disabled={busy} onclick={() => run('archive', 'selected')}><Archive class="size-4" /> Archive</Button>
                     <Button size="sm" variant="outline" disabled={busy} class="text-destructive" onclick={() => run('delete', 'selected')}><Trash2 class="size-4" /> Delete</Button>
                 {:else}
@@ -109,13 +107,12 @@
         {#each items.data as item (item.id)}
             <ItemRow
                 {item}
-                mode="feed"
                 selectable
                 selected={selected[item.id] ?? false}
                 onSelectedChange={(value) => (selected[item.id] = value)}
             />
         {:else}
-            <p class="px-4 py-10 text-center text-sm text-muted-foreground">No current items in this feed.</p>
+            <p class="px-4 py-10 text-center text-sm text-muted-foreground">None of this feed's posts are in your library. Archived ones are under Library → Archive.</p>
         {/each}
 
         <Pager paginator={items} />

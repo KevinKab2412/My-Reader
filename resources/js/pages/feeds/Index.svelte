@@ -63,7 +63,7 @@
                         {/if}
                     </p>
                 </div>
-                <span class="text-sm tabular-nums text-muted-foreground">{feed.unprocessed_count ?? 0} new</span>
+                <span class="text-sm tabular-nums text-muted-foreground">{feed.library_count ?? 0} in library</span>
             </Link>
         {:else}
             <p class="px-4 py-10 text-center text-sm text-muted-foreground">

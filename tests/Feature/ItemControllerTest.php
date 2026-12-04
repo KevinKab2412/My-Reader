@@ -25,7 +25,7 @@ describe('store', function () {
         expect($item)
             ->url->toBe('https://slow.example/bread')
             ->kind->toBe(ItemKind::Article)
-            ->location->toBe(ItemLocation::Inbox)
+            ->location->toBe(ItemLocation::Library)
             ->fetch_status->toBe(FetchStatus::Pending);
         Queue::assertPushed(FetchItemContent::class, fn (FetchItemContent $job) => $job->item->is($item));
     });
@@ -51,25 +51,26 @@ describe('store', function () {
         expect($user->items()->sole()->url)->toBe('https://slow.example/bread');
     });
 
-    it('moves an archived item back to the inbox instead of saving it twice', function () {
+    it('moves an archived item back to the library instead of saving it twice', function () {
         Queue::fake([FetchItemContent::class]);
         $item = Item::factory()->location(ItemLocation::Archive)->create(['url' => 'https://slow.example/bread']);
 
         $this->actingAs($item->user)->post(route('items.store'), ['url' => 'https://slow.example/bread']);
 
         expect($item->user->items()->count())->toBe(1)
-            ->and($item->fresh()->location)->toBe(ItemLocation::Inbox);
+            ->and($item->fresh()->location)->toBe(ItemLocation::Library);
         Queue::assertNotPushed(FetchItemContent::class);
     });
 
-    it('moves a feed item into the library when its link is clipped', function () {
+    it('does not save a feed post twice when its link is clipped', function () {
         Queue::fake([FetchItemContent::class]);
         $feed = Feed::factory()->create();
         $item = Item::factory()->fromFeed($feed)->create(['url' => 'https://slow.example/bread']);
 
         $this->actingAs($feed->user)->post(route('items.store'), ['url' => 'https://slow.example/bread']);
 
-        expect($item->fresh()->location)->toBe(ItemLocation::Inbox);
+        expect($feed->user->items()->count())->toBe(1)
+            ->and($item->fresh()->location)->toBe(ItemLocation::Library);
     });
 
     it('rejects text that is not a web address', function (string $url) {
@@ -170,22 +171,24 @@ describe('show', function () {
 });
 
 describe('update', function () {
-    it('moves an item between inbox, later and archive', function () {
+    it('archives an item and brings it back to the library', function () {
         $item = Item::factory()->create();
 
-        $this->actingAs($item->user)->patch(route('items.update', $item), ['location' => 'later'])->assertRedirect();
+        $this->actingAs($item->user)->patch(route('items.update', $item), ['location' => 'archive'])->assertRedirect();
+        expect($item->fresh()->location)->toBe(ItemLocation::Archive);
 
-        expect($item->fresh()->location)->toBe(ItemLocation::Later);
+        $this->actingAs($item->user)->patch(route('items.update', $item), ['location' => 'library'])->assertRedirect();
+        expect($item->fresh()->location)->toBe(ItemLocation::Library);
     });
 
-    it('rejects moving an item back into the feed inbox', function () {
+    it('rejects a location that no longer exists', function () {
         $item = Item::factory()->create();
 
         $this->actingAs($item->user)
-            ->patch(route('items.update', $item), ['location' => 'feed'])
+            ->patch(route('items.update', $item), ['location' => 'later'])
             ->assertSessionHasErrors('location');
 
-        expect($item->fresh()->location)->toBe(ItemLocation::Inbox);
+        expect($item->fresh()->location)->toBe(ItemLocation::Library);
     });
 
     it('saves a document note', function () {
@@ -203,7 +206,7 @@ describe('update', function () {
             ->patch(route('items.update', $item), ['location' => 'archive'])
             ->assertNotFound();
 
-        expect($item->fresh()->location)->toBe(ItemLocation::Inbox);
+        expect($item->fresh()->location)->toBe(ItemLocation::Library);
     });
 });
 

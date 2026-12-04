@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\FeedController;
-use App\Http\Controllers\FeedInboxController;
 use App\Http\Controllers\FeedItemsActionController;
 use App\Http\Controllers\HighlightController;
 use App\Http\Controllers\HomeController;
@@ -27,7 +26,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('highlights/{highlight}', [HighlightController::class, 'update'])->name('highlights.update');
     Route::delete('highlights/{highlight}', [HighlightController::class, 'destroy'])->name('highlights.destroy');
 
-    Route::get('feed', FeedInboxController::class)->name('feed');
     Route::get('feeds', [FeedController::class, 'index'])->name('feeds.index');
     Route::post('feeds', [FeedController::class, 'store'])->name('feeds.store');
     Route::get('feeds/{feed}', [FeedController::class, 'show'])->name('feeds.show');

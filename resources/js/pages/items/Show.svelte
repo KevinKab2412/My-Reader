@@ -24,7 +24,7 @@
         type Span,
         type TextIndex,
     } from '@/lib/highlights';
-    import { feed, library } from '@/routes';
+    import { library } from '@/routes';
     import { store as storeHighlight } from '@/routes/highlights';
     import { update as updateTranscript } from '@/routes/items/transcript';
     import type { Highlight, Item } from '@/types';
@@ -34,7 +34,7 @@
     $effect(() => {
         setLayoutProps({
             breadcrumbs: [
-                item.location === 'feed' ? { title: 'Feed', href: feed() } : { title: 'Library', href: library() },
+                { title: 'Library', href: library() },
                 { title: item.title, href: '#' },
             ],
         });

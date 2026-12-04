@@ -24,7 +24,7 @@ class FeedResource extends JsonResource
             'is_youtube' => $this->is_youtube,
             'last_fetched_at' => $this->last_fetched_at?->toIso8601String(),
             'last_error' => $this->last_error,
-            'unprocessed_count' => $this->whenCounted('unprocessedItems'),
+            'library_count' => $this->whenCounted('libraryItems'),
         ];
     }
 }

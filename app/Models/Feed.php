@@ -59,12 +59,12 @@ class Feed extends Model
     }
 
     /**
-     * Items from this feed that have not been processed yet.
+     * Items from this feed that are in the library stream (not archived).
      *
      * @return HasMany<Item, $this>
      */
-    public function unprocessedItems(): HasMany
+    public function libraryItems(): HasMany
     {
-        return $this->items()->where('location', ItemLocation::Feed);
+        return $this->items()->where('location', ItemLocation::Library);
     }
 }

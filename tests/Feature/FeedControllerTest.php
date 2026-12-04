@@ -28,7 +28,7 @@ describe('store', function () {
 
         $bread = $feed->items()->where('guid', 'https://slow.example/?p=2')->sole();
         expect($bread)
-            ->location->toBe(ItemLocation::Feed)
+            ->location->toBe(ItemLocation::Library)
             ->kind->toBe(ItemKind::Article)
             ->title->toBe('The Quiet Craft of Bread')
             ->author->toBe('Ada Baker')
@@ -90,10 +90,10 @@ describe('store', function () {
     });
 });
 
-it('lists followed feeds with their count of unprocessed items', function () {
+it('lists followed feeds with their count of items in the library', function () {
     $feed = Feed::factory()->create();
     Item::factory()->fromFeed($feed)->count(2)->create();
-    Item::factory()->fromFeed($feed)->location(ItemLocation::Later)->create();
+    Item::factory()->fromFeed($feed)->location(ItemLocation::Archive)->create();
     Feed::factory()->create();
 
     $this->actingAs($feed->user)
@@ -101,10 +101,10 @@ it('lists followed feeds with their count of unprocessed items', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('feeds/Index')
             ->has('feeds', 1)
-            ->where('feeds.0.unprocessed_count', 2));
+            ->where('feeds.0.library_count', 2));
 });
 
-it('shows only the current items of one feed', function () {
+it('shows only one feed\'s items in the library', function () {
     $feed = Feed::factory()->create();
     $current = Item::factory()->fromFeed($feed)->create();
     Item::factory()->fromFeed($feed)->location(ItemLocation::Archive)->create();
@@ -114,7 +114,7 @@ it('shows only the current items of one feed', function () {
         ->get(route('feeds.show', $feed))
         ->assertInertia(fn (Assert $page) => $page
             ->component('feeds/Show')
-            ->where('feed.unprocessed_count', 1)
+            ->where('feed.library_count', 1)
             ->has('items.data', 1)
             ->where('items.data.0.id', $current->id));
 });
@@ -125,7 +125,7 @@ it('returns 404 for another user\'s feed', function () {
     $this->actingAs(User::factory()->create())->get(route('feeds.show', $feed))->assertNotFound();
 });
 
-it('does not bring back items that were deleted or processed when the feed refreshes', function () {
+it('does not bring back items that were deleted or archived when the feed refreshes', function () {
     Http::fake(['https://slow.example/feed.xml' => Http::response(file_get_contents(fixture('rss.xml')))]);
     $feed = Feed::factory()->create(['url' => 'https://slow.example/feed.xml']);
     Item::factory()->fromFeed($feed)->create(['guid' => 'https://slow.example/?p=2'])->delete();
@@ -134,7 +134,7 @@ it('does not bring back items that were deleted or processed when the feed refre
     $this->actingAs($feed->user)->post(route('feeds.refresh', $feed))->assertRedirect();
 
     expect($feed->items()->withTrashed()->count())->toBe(2)
-        ->and($feed->unprocessedItems()->count())->toBe(0);
+        ->and($feed->libraryItems()->count())->toBe(0);
 });
 
 it('skips feed entries the user already saved to the library', function () {
@@ -145,7 +145,7 @@ it('skips feed entries the user already saved to the library', function () {
     $this->actingAs($user)->post(route('feeds.store'), ['url' => 'https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv']);
 
     expect($user->feeds()->sole()->items()->pluck('video_id')->all())->toBe(['bbbbbbbbbbb'])
-        ->and($clipped->fresh()->location)->toBe(ItemLocation::Inbox);
+        ->and($clipped->fresh()->feed_id)->toBeNull();
 });
 
 it('does not re-import entries the user deleted before resubscribing', function () {
@@ -205,16 +205,14 @@ it('records the error when a feed cannot be refreshed', function () {
     expect($feed->fresh()->last_error)->toContain('503');
 });
 
-it('unsubscribes, removing unprocessed items but keeping saved ones', function () {
+it('unsubscribes, keeping the feed\'s posts in the library', function () {
     $feed = Feed::factory()->create();
-    $unprocessed = Item::factory()->fromFeed($feed)->create();
-    $kept = Item::factory()->fromFeed($feed)->location(ItemLocation::Later)->create();
+    $post = Item::factory()->fromFeed($feed)->create();
 
     $this->actingAs($feed->user)->delete(route('feeds.destroy', $feed))->assertRedirect(route('feeds.index'));
 
     $this->assertModelMissing($feed);
-    $this->assertSoftDeleted($unprocessed);
-    expect($kept->fresh())->trashed()->toBeFalse()->feed_id->toBeNull();
+    expect($post->fresh())->trashed()->toBeFalse()->location->toBe(ItemLocation::Library)->feed_id->toBeNull();
 });
 
 function rssFeed(string $items, string $link = 'https://slow.example'): string

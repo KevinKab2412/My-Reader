@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Enums\ItemLocation;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -42,7 +41,6 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
-            'feedCount' => fn () => $request->user()?->items()->where('location', ItemLocation::Feed)->count() ?? 0,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

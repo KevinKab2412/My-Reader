@@ -1,12 +1,10 @@
 <script lang="ts">
     import { Link, router } from '@inertiajs/svelte';
     import Archive from '@lucide/svelte/icons/archive';
-    import Clock from '@lucide/svelte/icons/clock';
+    import ArchiveRestore from '@lucide/svelte/icons/archive-restore';
     import FileText from '@lucide/svelte/icons/file-text';
-    import Inbox from '@lucide/svelte/icons/inbox';
     import LoaderCircle from '@lucide/svelte/icons/loader-circle';
     import Play from '@lucide/svelte/icons/play';
-    import Star from '@lucide/svelte/icons/star';
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import { formatDate, readingTime } from '@/lib/format';
     import { show, update, destroy } from '@/routes/items';
@@ -14,13 +12,11 @@
 
     let {
         item,
-        mode = 'library',
         selectable = false,
         selected = false,
         onSelectedChange,
     }: {
         item: ItemSummary;
-        mode?: 'library' | 'feed';
         selectable?: boolean;
         selected?: boolean;
         onSelectedChange?: (selected: boolean) => void;
@@ -34,20 +30,12 @@
         router.delete(destroy.url(item.id), { preserveScroll: true });
     }
 
-    const actions = $derived(
-        mode === 'feed'
-            ? [
-                  { label: 'Keep (move to Later)', icon: Star, run: () => move('later') },
-                  { label: 'Archive', icon: Archive, run: () => move('archive') },
-                  { label: 'Delete', icon: Trash2, run: remove },
-              ]
-            : [
-                  { label: 'Move to Inbox', icon: Inbox, run: () => move('inbox'), hidden: item.location === 'inbox' },
-                  { label: 'Move to Later', icon: Clock, run: () => move('later'), hidden: item.location === 'later' },
-                  { label: 'Archive', icon: Archive, run: () => move('archive'), hidden: item.location === 'archive' },
-                  { label: 'Delete', icon: Trash2, run: remove },
-              ].filter((action) => !action.hidden),
-    );
+    const actions = $derived([
+        item.location === 'archive'
+            ? { label: 'Back to Library', icon: ArchiveRestore, run: () => move('library') }
+            : { label: 'Archive', icon: Archive, run: () => move('archive') },
+        { label: 'Delete', icon: Trash2, run: remove },
+    ]);
 
     const meta = $derived(
         [item.source, formatDate(item.published_at ?? item.saved_at), item.kind === 'article' ? readingTime(item.word_count) : null]

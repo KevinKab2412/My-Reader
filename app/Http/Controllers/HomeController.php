@@ -13,7 +13,7 @@ class HomeController extends Controller
     public function __invoke(Request $request): Response
     {
         $items = $request->user()->items()
-            ->whereIn('location', [ItemLocation::Inbox, ItemLocation::Later])
+            ->where('location', ItemLocation::Library)
             ->orderByDesc('location_changed_at')
             ->orderByDesc('id')
             ->limit(30)

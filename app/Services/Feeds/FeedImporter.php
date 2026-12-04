@@ -13,7 +13,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 
 /**
- * Adds a feed's new entries to the user's Feed inbox, skipping anything seen before or already saved, including items the user deleted.
+ * Adds a feed's new entries to the user's library, skipping anything seen before or already saved, including items the user deleted.
  */
 class FeedImporter
 {
@@ -54,7 +54,7 @@ class FeedImporter
                 'guid' => $entry->guid,
                 'url' => $this->canonicalUrl($entry),
                 'kind' => $entry->videoId ? ItemKind::Video : ItemKind::Article,
-                'location' => ItemLocation::Feed,
+                'location' => ItemLocation::Library,
                 'fetch_status' => FetchStatus::Ready,
                 'title' => $entry->title !== null ? Str::limit($entry->title, 250) : null,
                 'excerpt' => $text !== '' ? Str::limit($text, 280) : null,

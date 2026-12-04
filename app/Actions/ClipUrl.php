@@ -12,7 +12,7 @@ use App\Services\YouTube\YouTube;
 use Illuminate\Support\Str;
 
 /**
- * Saves a URL to the user's library inbox and queues fetching its content.
+ * Saves a URL to the top of the user's library and queues fetching its content.
  */
 class ClipUrl
 {
@@ -31,8 +31,8 @@ class ClipUrl
         if ($existing !== null) {
             $existing->restore();
 
-            if (in_array($existing->location, [ItemLocation::Feed, ItemLocation::Archive], true)) {
-                $existing->moveTo(ItemLocation::Inbox);
+            if ($existing->location === ItemLocation::Archive) {
+                $existing->moveTo(ItemLocation::Library);
             }
 
             if ($existing->needsFetch() || $existing->fetch_status === FetchStatus::Failed) {
@@ -48,7 +48,7 @@ class ClipUrl
         $item = $user->items()->create([
             'url' => $url,
             'kind' => $videoId !== null ? ItemKind::Video : ItemKind::Article,
-            'location' => ItemLocation::Inbox,
+            'location' => ItemLocation::Library,
             'fetch_status' => FetchStatus::Pending,
             'title' => $title !== null && $title !== '' && $videoId === null ? Str::limit($title, 250) : null,
             'video_id' => $videoId,

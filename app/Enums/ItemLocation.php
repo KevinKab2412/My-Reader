@@ -2,20 +2,11 @@
 
 namespace App\Enums;
 
+/**
+ * Where an item lives: in the library stream, or put aside in the archive.
+ */
 enum ItemLocation: string
 {
-    case Inbox = 'inbox';
-    case Later = 'later';
+    case Library = 'library';
     case Archive = 'archive';
-    case Feed = 'feed';
-
-    /**
-     * Locations that make up the library (everything except unprocessed feed items).
-     *
-     * @return list<self>
-     */
-    public static function library(): array
-    {
-        return [self::Inbox, self::Later, self::Archive];
-    }
 }

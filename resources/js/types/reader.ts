@@ -1,5 +1,5 @@
 export type ItemKind = 'article' | 'video';
-export type ItemLocation = 'inbox' | 'later' | 'archive' | 'feed';
+export type ItemLocation = 'library' | 'archive';
 export type FetchStatus = 'pending' | 'ready' | 'failed';
 
 export type ItemSummary = {
@@ -53,7 +53,7 @@ export type Feed = {
     is_youtube: boolean;
     last_fetched_at: string | null;
     last_error: string | null;
-    unprocessed_count?: number;
+    library_count?: number;
 };
 
 export type SimplePaginated<T> = {

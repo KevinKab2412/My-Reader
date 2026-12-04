@@ -23,7 +23,7 @@ class FeedController extends Controller
 {
     public function index(Request $request): Response
     {
-        $feeds = $request->user()->feeds()->withCount('unprocessedItems')->orderBy('title')->get();
+        $feeds = $request->user()->feeds()->withCount('libraryItems')->orderBy('title')->get();
 
         return Inertia::render('feeds/Index', [
             'feeds' => FeedResource::collection($feeds),
@@ -65,13 +65,13 @@ class FeedController extends Controller
         Gate::authorize('view', $feed);
 
         $items = $feed->items()
-            ->where('location', ItemLocation::Feed)
+            ->where('location', ItemLocation::Library)
             ->orderByDesc('published_at')
             ->orderByDesc('id')
             ->simplePaginate(50);
 
         return Inertia::render('feeds/Show', [
-            'feed' => FeedResource::make($feed->loadCount('unprocessedItems')),
+            'feed' => FeedResource::make($feed->loadCount('libraryItems')),
             'items' => ItemSummaryResource::collection($items),
         ]);
     }
@@ -95,7 +95,6 @@ class FeedController extends Controller
     {
         Gate::authorize('delete', $feed);
 
-        $feed->unprocessedItems()->delete();
         $feed->delete();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Unsubscribed from '.$feed->title.'.']);

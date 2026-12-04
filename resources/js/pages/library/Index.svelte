@@ -27,8 +27,7 @@
     } = $props();
 
     const tabs: { value: ItemLocation; label: string }[] = [
-        { value: 'inbox', label: 'Inbox' },
-        { value: 'later', label: 'Later' },
+        { value: 'library', label: 'Library' },
         { value: 'archive', label: 'Archive' },
     ];
 
@@ -72,7 +71,9 @@
         {#each items.data as item (item.id)}
             <ItemRow {item} />
         {:else}
-            <p class="px-4 py-10 text-center text-sm text-muted-foreground">No items in {location}.</p>
+            <p class="px-4 py-10 text-center text-sm text-muted-foreground">
+                {location === 'archive' ? 'Nothing archived yet.' : 'Nothing here yet. Save a link above, or follow a feed.'}
+            </p>
         {/each}
 
         <Pager paginator={items} />

@@ -1,8 +1,7 @@
 <script lang="ts">
     import { Link, router } from '@inertiajs/svelte';
     import Archive from '@lucide/svelte/icons/archive';
-    import Clock from '@lucide/svelte/icons/clock';
-    import Inbox from '@lucide/svelte/icons/inbox';
+    import Library from '@lucide/svelte/icons/library';
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import { Button } from '@/components/ui/button';
     import { formatDate, readingTime } from '@/lib/format';
@@ -12,9 +11,8 @@
 
     let { item, highlightCount }: { item: Item; highlightCount: number } = $props();
 
-    const locations: { value: ItemLocation; label: string; icon: typeof Inbox }[] = [
-        { value: 'inbox', label: 'Inbox', icon: Inbox },
-        { value: 'later', label: 'Later', icon: Clock },
+    const locations: { value: ItemLocation; label: string; icon: typeof Archive }[] = [
+        { value: 'library', label: 'Library', icon: Library },
         { value: 'archive', label: 'Archive', icon: Archive },
     ];
 
@@ -44,7 +42,7 @@
 <div class="flex flex-col gap-5 text-sm">
     <div class="flex flex-col gap-2">
         <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Location</p>
-        <div class="grid grid-cols-3 gap-1">
+        <div class="grid grid-cols-2 gap-1">
             {#each locations as location (location.value)}
                 <Button
                     size="sm"
@@ -56,9 +54,6 @@
                 </Button>
             {/each}
         </div>
-        {#if item.location === 'feed'}
-            <p class="text-xs text-muted-foreground">In your Feed inbox. Pick a location to keep it.</p>
-        {/if}
     </div>
 
     <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
