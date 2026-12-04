@@ -67,6 +67,43 @@ describe('store', function () {
         expect($user->feeds()->sole()->url)->toBe('https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv');
     });
 
+    it('subscribes to the channel that posted a YouTube video link', function (string $videoLink) {
+        Http::fake([
+            'https://www.youtube.com/watch?v=aaaaaaaaaaa' => Http::response('<script>var ytInitialPlayerResponse = {"videoDetails":{"videoId":"aaaaaaaaaaa","title":"Shaping a loaf","channelId":"UCabcdefghijklmnopqrstuv"},"endscreen":{"channelId":"UCzzzzzzzzzzzzzzzzzzzzzz"}};</script>'),
+            'https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv' => Http::response(file_get_contents(fixture('youtube-channel.xml'))),
+        ]);
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post(route('feeds.store'), ['url' => $videoLink])->assertSessionHasNoErrors();
+
+        expect($user->feeds()->sole())
+            ->url->toBe('https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv')
+            ->title->toBe('Bread Channel');
+    })->with([
+        'watch link' => ['https://www.youtube.com/watch?v=aaaaaaaaaaa'],
+        'short link' => ['youtu.be/aaaaaaaaaaa'],
+    ]);
+
+    it('subscribes to a YouTube channel by its bare channel ID', function () {
+        Http::fake([
+            'https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv' => Http::response(file_get_contents(fixture('youtube-channel.xml'))),
+        ]);
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post(route('feeds.store'), ['url' => 'UCabcdefghijklmnopqrstuv'])->assertSessionHasNoErrors();
+
+        expect($user->feeds()->sole()->title)->toBe('Bread Channel');
+    });
+
+    it('explains when a video\'s channel cannot be found', function () {
+        Http::fake(['https://www.youtube.com/watch?v=aaaaaaaaaaa' => Http::response('<html>Video unavailable</html>')]);
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post(route('feeds.store'), ['url' => 'https://www.youtube.com/watch?v=aaaaaaaaaaa'])
+            ->assertSessionHasErrors(['url' => 'Could not find the channel that posted this video.']);
+    });
+
     it('explains when a page has no feed', function () {
         Http::fake(['https://plain.example' => Http::response('<html><head><title>Plain</title></head></html>')]);
         $user = User::factory()->create();

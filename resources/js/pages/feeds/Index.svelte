@@ -32,7 +32,7 @@
                     <Input
                         name="url"
                         type="text"
-                        placeholder="A feed, a website, a YouTube channel URL or @handle"
+                        placeholder="A feed, a website, or a YouTube channel, @handle or video link"
                         aria-label="Feed address"
                         autocomplete="off"
                         required

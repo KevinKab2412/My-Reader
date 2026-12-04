@@ -53,6 +53,19 @@ class YouTube
         return null;
     }
 
+    /**
+     * The ID of the channel that uploaded the video on a watch page.
+     */
+    public static function channelIdFromWatchPage(string $html): ?string
+    {
+        if (preg_match('/"videoDetails":\{.{0,2000}?"channelId":"(UC[A-Za-z0-9_-]{22})"/s', $html, $matches)
+            || preg_match('/"externalChannelId":"(UC[A-Za-z0-9_-]{22})"/', $html, $matches)) {
+            return $matches[1];
+        }
+
+        return null;
+    }
+
     public static function isYouTubeUrl(string $url): bool
     {
         $host = strtolower(parse_url($url, PHP_URL_HOST) ?: '');
