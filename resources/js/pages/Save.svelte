@@ -55,11 +55,11 @@
         <p class="text-sm text-destructive">{error}</p>
     {:else if saved}
         <CircleCheck class="size-8 text-green-600" />
-        <p class="font-medium">Saved to My Reader</p>
+        <p class="font-medium">Saved to Slipbox</p>
         <p class="line-clamp-2 text-sm text-muted-foreground">{saved.title}</p>
         <a href={show.url(saved.id)} target="_blank" rel="noopener" class="text-sm text-primary hover:underline">Open it</a>
     {:else if !autoSave && !saving}
-        <p class="font-medium">Save this page to My Reader?</p>
+        <p class="font-medium">Save this page to Slipbox?</p>
         <p class="line-clamp-2 text-sm text-muted-foreground">{title || url}</p>
         <button
             type="button"

@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Http;
  */
 class WebFetcher
 {
-    public const USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 MyReader/1.0';
+    public const USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Slipbox/1.0';
 
     /**
      * Fetch the URL and throw when the server answers with an error status.

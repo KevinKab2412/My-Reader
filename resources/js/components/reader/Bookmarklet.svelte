@@ -15,7 +15,7 @@
         onclick={(event) => event.preventDefault()}
         title="Drag me to your bookmarks bar"
     >
-        <Bookmark class="size-3.5" /> Save to My Reader
+        <Bookmark class="size-3.5" /> Save to Slipbox
     </a>
     <span>Drag this button to your bookmarks bar. Click it on any page or YouTube video to save it here in one click.</span>
 </div>

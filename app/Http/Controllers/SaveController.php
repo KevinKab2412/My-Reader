@@ -10,7 +10,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The small window the "Save to My Reader" bookmarklet opens.
+ * The small window the "Save to Slipbox" bookmarklet opens.
  */
 class SaveController extends Controller
 {
