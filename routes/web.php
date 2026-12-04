@@ -10,6 +10,7 @@ use App\Http\Controllers\ItemController;
 use App\Http\Controllers\ItemTranscriptController;
 use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\NoteController;
+use App\Http\Controllers\NoteIndexController;
 use App\Http\Controllers\NoteLinkController;
 use App\Http\Controllers\NoteSearchController;
 use App\Http\Controllers\NoteThreadController;
@@ -46,6 +47,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('notes/fleeting/{note}', [InboxController::class, 'destroy'])->name('notes.fleeting.destroy');
     Route::post('notes/fleeting/{note}/develop', [InboxController::class, 'develop'])->name('notes.fleeting.develop');
     Route::get('notes/search', NoteSearchController::class)->name('notes.search');
+    Route::get('notes/index', [NoteIndexController::class, 'index'])->name('notes.keywords.index');
+    Route::post('notes/index', [NoteIndexController::class, 'store'])->name('notes.keywords.store');
+    Route::delete('notes/index/{entry}', [NoteIndexController::class, 'destroy'])->name('notes.keywords.destroy');
     Route::delete('notes/links/{link}', [NoteLinkController::class, 'destroy'])->name('notes.links.destroy');
     Route::get('notes', [NoteController::class, 'index'])->name('notes.index');
     Route::post('notes', [NoteController::class, 'store'])->name('notes.store');

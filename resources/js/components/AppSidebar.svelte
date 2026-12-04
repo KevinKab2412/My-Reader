@@ -2,6 +2,7 @@
     import { Link, page } from '@inertiajs/svelte';
     import FileText from '@lucide/svelte/icons/file-text';
     import House from '@lucide/svelte/icons/house';
+    import BookOpen from '@lucide/svelte/icons/book-open';
     import Inbox from '@lucide/svelte/icons/inbox';
     import NotebookText from '@lucide/svelte/icons/notebook-text';
     import PencilLine from '@lucide/svelte/icons/pencil-line';
@@ -25,6 +26,7 @@
     import { capture } from '@/lib/capture.svelte';
     import { dashboard, library } from '@/routes';
     import { inbox, index as notesIndex } from '@/routes/notes';
+    import { index as keywordsIndex } from '@/routes/notes/keywords';
     import { index as manageFeeds } from '@/routes/feeds';
 
     let {
@@ -100,8 +102,14 @@
                     title: 'Notes',
                     href: notesIndex.url(),
                     icon: NotebookText,
-                    isActive: (path) => path.startsWith(notesIndex.url()) && path !== inbox.url(),
+                    isActive: (path) => path.startsWith(notesIndex.url()) && path !== inbox.url() && path !== keywordsIndex.url(),
                     badge: () => (page.props.notesCount as number | null) ?? 0,
+                },
+                {
+                    title: 'Index',
+                    href: keywordsIndex.url(),
+                    icon: BookOpen,
+                    isActive: (path) => path === keywordsIndex.url(),
                 },
             ],
         },

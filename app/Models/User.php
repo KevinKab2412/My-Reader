@@ -74,6 +74,16 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * Keywords leading into my slip-box.
+     *
+     * @return HasMany<IndexEntry, $this>
+     */
+    public function indexEntries(): HasMany
+    {
+        return $this->hasMany(IndexEntry::class);
+    }
+
+    /**
      * The secret the bookmarklet carries, so only it can save pages without a click in the save window.
      */
     public function bookmarkletToken(): string
