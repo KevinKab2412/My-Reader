@@ -4,6 +4,7 @@ use App\Enums\ItemKind;
 use App\Enums\ItemLocation;
 use App\Jobs\RefreshFeed;
 use App\Models\Feed;
+use App\Models\Highlight;
 use App\Models\Item;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
@@ -174,15 +175,31 @@ it('does not bring back items that were deleted or archived when the feed refres
         ->and($feed->libraryItems()->count())->toBe(0);
 });
 
-it('skips feed entries the user already saved to the library', function () {
+it('links a post the user already saved to the feed instead of importing it twice', function () {
     Http::fake(['https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv' => Http::response(file_get_contents(fixture('youtube-channel.xml')))]);
     $user = User::factory()->create();
-    $clipped = Item::factory()->for($user)->video('aaaaaaaaaaa')->create();
+    $clipped = Item::factory()->for($user)->video('aaaaaaaaaaa')->location(ItemLocation::Archive)->create();
 
     $this->actingAs($user)->post(route('feeds.store'), ['url' => 'https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv']);
 
-    expect($user->feeds()->sole()->items()->pluck('video_id')->all())->toBe(['bbbbbbbbbbb'])
-        ->and($clipped->fresh()->feed_id)->toBeNull();
+    $feed = $user->feeds()->sole();
+    expect($user->items()->count())->toBe(2)
+        ->and($feed->items()->orderBy('video_id')->pluck('video_id')->all())->toBe(['aaaaaaaaaaa', 'bbbbbbbbbbb'])
+        ->and($clipped->fresh())->feed_id->toBe($feed->id)->location->toBe(ItemLocation::Archive);
+});
+
+it('brings a feed\'s posts back to its page after unsubscribing and subscribing again', function () {
+    Http::fake(['https://slow.example/feed.xml' => Http::response(file_get_contents(fixture('rss.xml')))]);
+    $user = User::factory()->create();
+    $this->actingAs($user)->post(route('feeds.store'), ['url' => 'https://slow.example/feed.xml']);
+    $this->actingAs($user)->delete(route('feeds.destroy', $user->feeds()->sole()));
+
+    $this->actingAs($user)
+        ->post(route('feeds.store'), ['url' => 'https://slow.example/feed.xml'])
+        ->assertInertiaFlash('toast.message', 'Subscribed to Slow Kitchen (2 items).');
+
+    expect($user->items()->count())->toBe(2)
+        ->and($user->feeds()->sole()->libraryItems()->count())->toBe(2);
 });
 
 it('does not re-import entries the user deleted before resubscribing', function () {
@@ -192,7 +209,8 @@ it('does not re-import entries the user deleted before resubscribing', function 
 
     $this->actingAs($user)->post(route('feeds.store'), ['url' => 'https://slow.example/feed.xml']);
 
-    expect($user->feeds()->sole()->items()->pluck('url')->all())->toBe(['https://slow.example/soup']);
+    expect($user->feeds()->sole()->items()->pluck('url')->all())->toBe(['https://slow.example/soup'])
+        ->and($user->items()->withTrashed()->count())->toBe(2);
 });
 
 it('imports a link once when the feed lists it twice', function () {
@@ -242,14 +260,25 @@ it('records the error when a feed cannot be refreshed', function () {
     expect($feed->fresh()->last_error)->toContain('503');
 });
 
-it('unsubscribes, keeping the feed\'s posts in the library', function () {
-    $feed = Feed::factory()->create();
+it('unsubscribes and deletes all of the feed\'s posts and their highlights', function () {
+    $feed = Feed::factory()->create(['title' => 'Slow Kitchen']);
     $post = Item::factory()->fromFeed($feed)->create();
+    $archived = Item::factory()->fromFeed($feed)->location(ItemLocation::Archive)->create();
+    $highlight = Highlight::factory()->for($post)->create();
+    $clipped = Item::factory()->for($feed->user)->create();
+    $otherFeedPost = Item::factory()->fromFeed(Feed::factory()->for($feed->user)->create())->create();
 
-    $this->actingAs($feed->user)->delete(route('feeds.destroy', $feed))->assertRedirect(route('feeds.index'));
+    $this->actingAs($feed->user)
+        ->delete(route('feeds.destroy', $feed))
+        ->assertRedirect(route('feeds.index'))
+        ->assertInertiaFlash('toast.message', 'Unsubscribed from Slow Kitchen and deleted its 2 posts.');
 
     $this->assertModelMissing($feed);
-    expect($post->fresh())->trashed()->toBeFalse()->location->toBe(ItemLocation::Library)->feed_id->toBeNull();
+    $this->assertModelMissing($post);
+    $this->assertModelMissing($archived);
+    $this->assertModelMissing($highlight);
+    $this->assertNotSoftDeleted($clipped);
+    $this->assertNotSoftDeleted($otherFeedPost);
 });
 
 function rssFeed(string $items, string $link = 'https://slow.example'): string

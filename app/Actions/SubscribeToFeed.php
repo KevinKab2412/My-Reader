@@ -44,7 +44,8 @@ class SubscribeToFeed
             'is_youtube' => str_starts_with($url, 'https://www.youtube.com/feeds/'),
         ]);
 
-        $count = $this->importer->import($feed, $parsed);
+        $this->importer->import($feed, $parsed);
+        $count = $feed->libraryItems()->count();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Subscribed to '.$feed->title.' ('.$count.' items).']);
 

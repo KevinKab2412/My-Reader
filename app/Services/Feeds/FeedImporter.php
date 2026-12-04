@@ -33,17 +33,27 @@ class FeedImporter
             ->pluck('guid')
             ->all();
 
-        $alreadySaved = Item::query()
+        $saved = Item::query()
             ->withTrashed()
             ->where('user_id', $feed->user_id)
             ->whereIn('url', array_map(fn (FeedEntry $entry) => $this->canonicalUrl($entry), $entries))
-            ->pluck('url')
-            ->all();
+            ->orderByRaw('feed_id is not null')
+            ->get()
+            ->unique('url')
+            ->keyBy('url');
+        $alreadySaved = $saved->keys()->all();
 
         $created = 0;
 
         foreach ($entries as $entry) {
-            if (in_array($entry->guid, $known, true) || in_array($this->canonicalUrl($entry), $alreadySaved, true)) {
+            if (in_array($entry->guid, $known, true)) {
+                continue;
+            }
+
+            if (in_array($this->canonicalUrl($entry), $alreadySaved, true)) {
+                $this->linkToFeed($saved->get($this->canonicalUrl($entry)), $feed, $entry);
+                $known[] = $entry->guid;
+
                 continue;
             }
 
@@ -83,6 +93,25 @@ class FeedImporter
         $feed->update(['last_fetched_at' => now(), 'last_error' => null]);
 
         return $created;
+    }
+
+    /**
+     * A post the user already has (saved by hand, or kept after unsubscribing from this feed) joins the
+     * feed instead of being imported twice. It keeps its place: deleted stays deleted, archived stays archived.
+     */
+    private function linkToFeed(?Item $item, Feed $feed, FeedEntry $entry): void
+    {
+        if ($item === null || $item->feed_id !== null) {
+            return;
+        }
+
+        $item->forceFill(['feed_id' => $feed->id, 'guid' => $entry->guid]);
+
+        try {
+            $item->saveQuietly();
+        } catch (UniqueConstraintViolationException) {
+            // Another refresh linked this post at the same moment.
+        }
     }
 
     private function canonicalUrl(FeedEntry $entry): string

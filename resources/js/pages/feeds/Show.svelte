@@ -57,7 +57,7 @@
     }
 
     function unsubscribe() {
-        if (confirm(`Unsubscribe from ${feed.title}? Its posts already in your library stay there.`)) {
+        if (confirm(`Unsubscribe from ${feed.title}? All of its posts, in your library and archive, will be deleted for good, along with any highlights on them.`)) {
             router.delete(destroy.url(feed.id));
         }
     }

@@ -11,7 +11,9 @@ use App\Jobs\RefreshFeed;
 use App\Models\Feed;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -62,13 +64,22 @@ class FeedController extends Controller
         return back();
     }
 
+    /**
+     * Unsubscribe and delete every post the feed brought in, archived ones included, with their highlights.
+     * They are removed for good so that subscribing again brings them back instead of skipping them as deleted.
+     */
     public function destroy(Feed $feed): RedirectResponse
     {
         Gate::authorize('delete', $feed);
 
-        $feed->delete();
+        $deleted = DB::transaction(function () use ($feed): int {
+            $count = $feed->items()->withTrashed()->forceDelete();
+            $feed->delete();
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Unsubscribed from '.$feed->title.'.']);
+            return $count;
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Unsubscribed from '.$feed->title.' and deleted its '.$deleted.' '.Str::plural('post', $deleted).'.']);
 
         return to_route('feeds.index');
     }
