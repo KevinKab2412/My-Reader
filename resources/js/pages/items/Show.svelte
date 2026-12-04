@@ -26,7 +26,7 @@
     } from '@/lib/highlights';
     import { library } from '@/routes';
     import { store as storeHighlight } from '@/routes/highlights';
-    import { update as updateTranscript } from '@/routes/items/transcript';
+    import { fetch as fetchTranscript, update as updateTranscript } from '@/routes/items/transcript';
     import type { Highlight, Item } from '@/types';
 
     let { item, highlights }: { item: Item; highlights: Highlight[] } = $props();
@@ -293,10 +293,19 @@
                             {/each}
                         </div>
                     {:else if item.fetch_status !== 'pending'}
-                        <p class="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-                            YouTube didn't provide a transcript for this video. You can still watch it and take notes in the Notebook,
-                            or paste the transcript to read and highlight it here.
-                        </p>
+                        <div class="flex flex-col items-start gap-3 rounded-md border border-dashed p-4 text-sm text-muted-foreground">
+                            <p>
+                                No transcript could be fetched for this video. You can still watch it and take notes in the Notebook,
+                                or paste the transcript to read and highlight it here.
+                            </p>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onclick={() => router.post(fetchTranscript.url(item.id), {}, { preserveScroll: true })}
+                            >
+                                Try fetching the transcript again
+                            </Button>
+                        </div>
                     {/if}
 
                     {#if item.content_html}

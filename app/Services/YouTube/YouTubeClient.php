@@ -3,15 +3,21 @@
 namespace App\Services\YouTube;
 
 use App\Services\WebFetcher;
+use Illuminate\Support\Facades\Process;
+use Symfony\Component\Process\ExecutableFinder;
 use Throwable;
 
 /**
- * Reads public metadata and, when YouTube serves one, the caption track for a video.
+ * Reads public metadata and the caption track for a video. Captions come through yt-dlp when it is
+ * installed, since YouTube no longer serves caption tracks to a plain watch-page request.
  */
 class YouTubeClient
 {
     /** Group caption lines into paragraphs of roughly this many characters. */
     private const PARAGRAPH_LENGTH = 450;
+
+    /** Seconds to wait for yt-dlp to list a video's details. */
+    private const YT_DLP_TIMEOUT = 45;
 
     public function __construct(private WebFetcher $fetcher) {}
 
@@ -42,6 +48,123 @@ class YouTubeClient
      * @return list<array{start: float|null, text: string}>|null
      */
     public function transcript(string $videoId): ?array
+    {
+        return $this->transcriptWithYtDlp($videoId) ?? $this->transcriptFromWatchPage($videoId);
+    }
+
+    /**
+     * Ask yt-dlp for the video's details, which list its caption tracks, then download the best track.
+     *
+     * @return list<array{start: float, text: string}>|null
+     */
+    private function transcriptWithYtDlp(string $videoId): ?array
+    {
+        $binary = self::ytDlpPath();
+
+        if ($binary === null) {
+            return null;
+        }
+
+        try {
+            $result = Process::timeout(self::YT_DLP_TIMEOUT)->run([
+                $binary, '--dump-json', '--skip-download', '--no-playlist', '--no-warnings', YouTube::watchUrl($videoId),
+            ]);
+
+            if (! $result->successful()) {
+                return null;
+            }
+
+            $info = json_decode($result->output(), true, flags: JSON_THROW_ON_ERROR);
+            $url = self::pickCaptionUrl($info['subtitles'] ?? [], $info['automatic_captions'] ?? []);
+
+            if ($url === null) {
+                return null;
+            }
+
+            $lines = self::parseJson3($this->fetcher->get($url)->body());
+        } catch (Throwable) {
+            return null;
+        }
+
+        $paragraphs = self::paragraphs($lines);
+
+        return $paragraphs === [] ? null : $paragraphs;
+    }
+
+    /**
+     * The yt-dlp executable: YT_DLP_PATH when set, otherwise found on the PATH or in common install folders.
+     */
+    public static function ytDlpPath(): ?string
+    {
+        $configured = config('services.yt_dlp.path');
+
+        if (is_string($configured) && $configured !== '') {
+            return $configured;
+        }
+
+        $home = getenv('HOME') ?: '';
+
+        return (new ExecutableFinder)->find('yt-dlp', null, array_filter([$home !== '' ? $home.'/.local/bin' : null, '/opt/homebrew/bin', '/usr/local/bin']));
+    }
+
+    /**
+     * The json3 caption URL to use, preferring the uploader's English captions, then YouTube's automatic
+     * English ones, then captions in the video's own language.
+     *
+     * @param  array<string, list<array{ext?: string, url?: string}>>  $subtitles
+     * @param  array<string, list<array{ext?: string, url?: string}>>  $automatic
+     */
+    public static function pickCaptionUrl(array $subtitles, array $automatic): ?string
+    {
+        $english = fn (string $language): bool => $language === 'en' || str_starts_with($language, 'en-');
+        unset($subtitles['live_chat']);
+
+        $candidates = [
+            ...array_filter($subtitles, $english, ARRAY_FILTER_USE_KEY),
+            ...array_intersect_key($automatic, array_flip(['en-orig', 'en'])),
+            ...$subtitles,
+            ...array_filter($automatic, fn (string $language): bool => str_ends_with($language, '-orig'), ARRAY_FILTER_USE_KEY),
+        ];
+
+        foreach ($candidates as $formats) {
+            foreach ($formats as $format) {
+                if (($format['ext'] ?? null) === 'json3' && is_string($format['url'] ?? null)) {
+                    return $format['url'];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Caption lines from YouTube's json3 caption format.
+     *
+     * @return list<array{start: float, text: string}>
+     */
+    public static function parseJson3(string $json): array
+    {
+        $data = json_decode($json, true);
+        $lines = [];
+
+        foreach (is_array($data) ? $data['events'] ?? [] : [] as $event) {
+            $text = trim(preg_replace('/\s+/u', ' ', implode('', array_column($event['segs'] ?? [], 'utf8'))) ?? '');
+
+            if ($text !== '') {
+                $lines[] = ['start' => ($event['tStartMs'] ?? 0) / 1000, 'text' => $text];
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Read the caption track listed on the watch page. YouTube currently answers these requests with an
+     * empty body, so this only helps if that changes.
+     *
+     * @return list<array{start: float, text: string}>|null
+     */
+    private function transcriptFromWatchPage(string $videoId): ?array
     {
         try {
             $page = $this->fetcher->get(YouTube::watchUrl($videoId).'&hl=en')->body();

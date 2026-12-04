@@ -29,3 +29,44 @@ it('starts a new paragraph once the text is long and a sentence ends', function 
     expect($paragraphs)->toHaveCount(2)
         ->and($paragraphs[1]['start'])->toBe(20.0);
 });
+
+it('prefers the uploader\'s English captions, then automatic English, then the video\'s own language', function (array $subtitles, array $automatic, ?string $expected) {
+    expect(YouTubeClient::pickCaptionUrl($subtitles, $automatic))->toBe($expected);
+})->with([
+    'uploaded English' => [
+        ['en-GB' => [['ext' => 'json3', 'url' => 'uploaded-en']], 'fr' => [['ext' => 'json3', 'url' => 'uploaded-fr']]],
+        ['en-orig' => [['ext' => 'json3', 'url' => 'auto-en']]],
+        'uploaded-en',
+    ],
+    'automatic English' => [
+        ['live_chat' => [['ext' => 'json3', 'url' => 'chat']]],
+        ['de' => [['ext' => 'json3', 'url' => 'auto-de']], 'en-orig' => [['ext' => 'json3', 'url' => 'auto-en']]],
+        'auto-en',
+    ],
+    'uploaded in another language' => [
+        ['fr' => [['ext' => 'json3', 'url' => 'uploaded-fr']]],
+        ['fr-orig' => [['ext' => 'json3', 'url' => 'auto-fr']]],
+        'uploaded-fr',
+    ],
+    'automatic in the video\'s language' => [
+        [],
+        ['de' => [['ext' => 'json3', 'url' => 'auto-de']], 'fr-orig' => [['ext' => 'json3', 'url' => 'auto-fr']]],
+        'auto-fr',
+    ],
+    'no json3 track' => [
+        [],
+        ['en' => [['ext' => 'vtt', 'url' => 'auto-en-vtt']]],
+        null,
+    ],
+]);
+
+it('reads caption lines from YouTube\'s json3 format, skipping blank line breaks', function () {
+    $json = json_encode(['events' => [
+        ['tStartMs' => 0, 'dDurationMs' => 5000],
+        ['tStartMs' => 1500, 'segs' => [['utf8' => 'Hello'], ['utf8' => '  there']]],
+        ['tStartMs' => 2000, 'segs' => [['utf8' => "\n"]]],
+    ]]);
+
+    expect(YouTubeClient::parseJson3($json))->toBe([['start' => 1.5, 'text' => 'Hello there']])
+        ->and(YouTubeClient::parseJson3('not json'))->toBe([]);
+});

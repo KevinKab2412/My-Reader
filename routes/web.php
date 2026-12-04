@@ -21,6 +21,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('items/{item}', [ItemController::class, 'update'])->name('items.update');
     Route::delete('items/{item}', [ItemController::class, 'destroy'])->withTrashed()->name('items.destroy');
     Route::put('items/{item}/transcript', [ItemTranscriptController::class, 'update'])->name('items.transcript.update');
+    Route::post('items/{item}/transcript/fetch', [ItemTranscriptController::class, 'fetch'])->name('items.transcript.fetch');
 
     Route::post('items/{item}/highlights', [HighlightController::class, 'store'])->name('highlights.store');
     Route::patch('highlights/{highlight}', [HighlightController::class, 'update'])->name('highlights.update');

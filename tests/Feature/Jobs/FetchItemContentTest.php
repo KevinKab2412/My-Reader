@@ -5,6 +5,7 @@ use App\Enums\TranscriptStatus;
 use App\Jobs\FetchItemContent;
 use App\Models\Item;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Process;
 
 beforeEach(fn () => Http::preventStrayRequests());
 
@@ -91,6 +92,49 @@ it('fills in a video\'s details and stores the English transcript when YouTube p
         ->transcript->toBe([
             ['start' => 0.5, 'text' => 'Today we shape a boule. Flour the bench lightly & turn the dough out. Tuck the edges underneath.'],
         ]);
+});
+
+it('stores the transcript of a video through yt-dlp', function () {
+    config(['services.yt_dlp.path' => '/opt/tools/yt-dlp']);
+    Process::fake(['*' => Process::result(json_encode([
+        'id' => 'aaaaaaaaaaa',
+        'subtitles' => [],
+        'automatic_captions' => [
+            'de' => [['ext' => 'json3', 'url' => 'https://www.youtube.com/api/timedtext?v=aaaaaaaaaaa&lang=de&fmt=json3']],
+            'en-orig' => [['ext' => 'vtt', 'url' => 'https://www.youtube.com/api/timedtext?v=aaaaaaaaaaa&lang=en&fmt=vtt'], ['ext' => 'json3', 'url' => 'https://www.youtube.com/api/timedtext?v=aaaaaaaaaaa&lang=en&fmt=json3']],
+        ],
+    ]))]);
+    Http::fake([
+        'www.youtube.com/oembed*' => Http::response(['title' => 'Shaping a Boule', 'author_name' => 'Bread Channel']),
+        'www.youtube.com/api/timedtext?v=aaaaaaaaaaa&lang=en&fmt=json3' => Http::response(['events' => [
+            ['tStartMs' => 80, 'segs' => [['utf8' => 'Today we shape'], ['utf8' => ' a boule.']]],
+            ['tStartMs' => 2389, 'segs' => [['utf8' => "\n"]]],
+            ['tStartMs' => 2400, 'segs' => [['utf8' => 'Flour the bench lightly.']]],
+        ]]),
+    ]);
+    $item = Item::factory()->video('aaaaaaaaaaa')->create(['fetch_status' => FetchStatus::Pending, 'transcript_status' => null]);
+
+    FetchItemContent::dispatchSync($item);
+
+    expect($item->refresh())
+        ->transcript_status->toBe(TranscriptStatus::Available)
+        ->transcript->toBe([['start' => 0.08, 'text' => 'Today we shape a boule. Flour the bench lightly.']]);
+    Process::assertRan(fn ($process) => $process->command === ['/opt/tools/yt-dlp', '--dump-json', '--skip-download', '--no-playlist', '--no-warnings', 'https://www.youtube.com/watch?v=aaaaaaaaaaa']);
+});
+
+it('falls back to the watch page when yt-dlp fails', function () {
+    config(['services.yt_dlp.path' => '/opt/tools/yt-dlp']);
+    Process::fake(['*' => Process::result(errorOutput: 'ERROR: Sign in to confirm you are not a bot', exitCode: 1)]);
+    Http::fake([
+        'www.youtube.com/oembed*' => Http::response(['title' => 'Shaping a Boule', 'author_name' => 'Bread Channel']),
+        'www.youtube.com/watch*' => Http::response(file_get_contents(fixture('youtube-watch.html'))),
+        'www.youtube.com/api/timedtext?v=aaaaaaaaaaa&lang=en' => Http::response(file_get_contents(fixture('captions.xml'))),
+    ]);
+    $item = Item::factory()->video('aaaaaaaaaaa')->create(['fetch_status' => FetchStatus::Pending, 'transcript_status' => null]);
+
+    FetchItemContent::dispatchSync($item);
+
+    expect($item->refresh()->transcript_status)->toBe(TranscriptStatus::Available);
 });
 
 it('leaves a video playable without a transcript when captions come back empty', function () {
