@@ -19,7 +19,7 @@ class NoteFactory extends Factory
     {
         return [
             'user_id' => User::factory(),
-            'type' => NoteType::Note,
+            'type' => NoteType::Atomic,
             'title' => fake()->sentence(),
             'body' => fake()->paragraph(),
         ];

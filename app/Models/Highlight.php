@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\NoteType;
 use Database\Factories\HighlightFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -45,6 +46,8 @@ class Highlight extends Model
      */
     public function developedInto(): HasOneThrough
     {
-        return $this->hasOneThrough(Note::class, NoteReference::class, 'highlight_id', 'id', 'id', 'note_id')->latest('note_references.id');
+        return $this->hasOneThrough(Note::class, NoteReference::class, 'highlight_id', 'id', 'id', 'note_id')
+            ->where('notes.type', NoteType::Atomic)
+            ->latest('note_references.id');
     }
 }

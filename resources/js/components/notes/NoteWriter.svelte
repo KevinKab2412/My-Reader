@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { router } from '@inertiajs/svelte';
+    import { Link, router } from '@inertiajs/svelte';
     import type { Editor } from '@tiptap/core';
     import { mount, onDestroy, onMount, unmount } from 'svelte';
     import { toast } from 'svelte-sonner';
@@ -8,6 +8,7 @@
     import type { MarginCard } from '@/lib/margin';
     import { createNoteEditor, focusFirstParagraph } from '@/lib/note-editor';
     import { update } from '@/routes/notes';
+    import { show as showItem } from '@/routes/items';
     import { reply, resolve, store as storeThread } from '@/routes/notes/threads';
     import type { Note, NoteThread, ThreadKind } from '@/types';
 
@@ -33,7 +34,6 @@
     // The editor owns the text once the note opens; later prop updates only refresh what's around it.
     // svelte-ignore state_referenced_locally
     let body = note.body ?? '';
-    let showCapture = $state(true);
     let dirty = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let element = $state<HTMLDivElement | null>(null);
@@ -239,19 +239,6 @@
 
 <svelte:window onbeforeunload={() => save()} />
 
-{#if note.capture && showCapture}
-    <div class="flex flex-col gap-2 rounded-md border border-yellow-200 bg-yellow-50 px-3.5 py-3 dark:border-yellow-900 dark:bg-yellow-950/40">
-        <div class="flex items-center justify-between">
-            <span class="text-[11px] leading-3.5 font-semibold tracking-[0.06em] text-yellow-800 uppercase dark:text-yellow-300">Developing from a capture</span>
-            <button type="button" class="text-xs text-yellow-700 hover:underline dark:text-yellow-400" onclick={() => (showCapture = false)}>Hide</button>
-        </div>
-        <p class="font-serif text-[15px] leading-5.75 whitespace-pre-line text-yellow-950 dark:text-yellow-100">{note.capture}</p>
-        <p class="text-xs text-yellow-700 dark:text-yellow-400">
-            {note.item ? `${note.item.title}. ` : ''}The capture stays up here and is never copied into your note.
-        </p>
-    </div>
-{/if}
-
 <textarea
     bind:this={titleField}
     bind:value={title}
@@ -266,4 +253,53 @@
     class="w-full resize-none overflow-hidden bg-transparent text-[32px] leading-10 font-semibold tracking-[-0.02em] outline-none placeholder:text-neutral-300 dark:placeholder:text-neutral-600"
 ></textarea>
 
-<div bind:this={element}></div>
+<details open>
+    <summary class="mb-2 cursor-pointer text-sm text-muted-foreground">Idea and reasoning</summary>
+    <div bind:this={element}></div>
+</details>
+
+{#if note.capture}
+    <details class="rounded-lg border px-4 py-3">
+        <summary class="cursor-pointer text-sm font-medium">Original capture</summary>
+        <p class="mt-3 font-serif whitespace-pre-wrap">{note.capture}</p>
+        {#if note.item}
+            <Link href={showItem.url(note.item.id)} class="text-xs text-muted-foreground hover:underline">{note.item.title}</Link>
+        {/if}
+    </details>
+{/if}
+
+<details class="rounded-lg border px-4 py-3">
+    <summary class="cursor-pointer text-sm font-medium">Atomic note · synthesis questions</summary>
+    <div class="mt-3 flex flex-col gap-3 text-xs text-muted-foreground">
+        <p>Use a title that states the idea, question, or distinction, not just the topic. These prompts are optional; remove unused sections.</p>
+        <div>
+            <h3 class="font-semibold text-foreground">Develop your idea</h3>
+            <ul class="list-inside list-disc">
+                <li>What one idea is worth keeping independently of the source?</li>
+                <li>Why does it matter to my thinking?</li>
+                <li>Does it support, challenge, qualify, or extend an existing note?</li>
+                <li>What can I conclude, and what remains uncertain?</li>
+            </ul>
+        </div>
+        <div>
+            <h3 class="font-semibold text-foreground">Write and connect</h3>
+            <ul class="list-inside list-disc">
+                <li>Does the title state the idea?</li>
+                <li>Would this note make sense without the highlight visible?</li>
+                <li>Have I linked to the exact source highlight?</li>
+                <li>Which related notes should I link, and why?</li>
+                <li>What question would lead me back to this note later?</li>
+            </ul>
+        </div>
+        <p>
+            <strong class="text-foreground">Idea</strong>
+            Explain one idea in your own words. Would it make sense a year from now without reopening the source? A faithful explanation can be enough;
+            an original discovery is not required.
+        </p>
+        <p>
+            <strong class="text-foreground">Reasoning / example</strong>
+            Why does the idea hold, or what example makes it clear? Note important conditions, uncertainty, or objections. Distinguish source-supported
+            claims from your own inferences.
+        </p>
+    </div>
+</details>

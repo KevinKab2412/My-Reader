@@ -21,7 +21,7 @@ class NoteLinkController extends Controller
     {
         Gate::authorize('update', $note);
 
-        abort_unless($note->type === NoteType::Note, 404);
+        abort_unless($note->type === NoteType::Atomic, 404);
 
         $linkNotes->handle(
             $note,

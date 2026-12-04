@@ -3,6 +3,7 @@
 use App\Enums\NoteType;
 use App\Models\Item;
 use App\Models\Note;
+use App\Models\ProjectAction;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -106,7 +107,7 @@ describe('develop', function () {
             ->assertRedirect(route('notes.show', $note));
 
         expect($note->fresh())
-            ->type->toBe(NoteType::Note)
+            ->type->toBe(NoteType::Atomic)
             ->capture->toBe('Collecting is not knowing.')
             ->body->toBe(Note::Template)
             ->title->toBeNull()
@@ -122,4 +123,67 @@ describe('develop', function () {
 
         expect($note->fresh()->type)->toBe(NoteType::Fleeting);
     });
+});
+
+it('sets a capture aside, excludes it from the Inbox badge and returns it on request', function () {
+    $capture = Note::factory()->fleeting()->create();
+
+    $this->actingAs($capture->user)
+        ->patch(route('notes.fleeting.later', $capture))->assertRedirect();
+    $this->get(route('notes.inbox'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('notes', 0)
+            ->has('later', 1)
+            ->where('later.0.id', $capture->id)
+            ->where('inboxCount', 0));
+
+    $this->patch(route('notes.fleeting.restore', $capture))->assertRedirect();
+    $this->get(route('notes.inbox'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('later', 0)
+            ->where('notes.0.id', $capture->id)
+            ->where('inboxCount', 1));
+});
+
+it('turns a capture into one Project checkbox and preserves its original text and source', function () {
+    $source = Item::factory()->create(['title' => 'Onboarding ideas']);
+    $capture = Note::factory()->fleeting()->for($source->user)->create([
+        'body' => 'Ask Maya what confused her.',
+        'item_id' => $source->id,
+    ]);
+    $project = Note::factory()->for($capture->user)->create(['type' => NoteType::Project]);
+    $payload = ['project_id' => $project->id, 'body' => 'Ask Maya about onboarding'];
+
+    $this->actingAs($capture->user)
+        ->post(route('notes.fleeting.task', $capture), $payload)->assertRedirect();
+    $this->post(route('notes.fleeting.task', $capture), $payload)->assertRedirect();
+
+    $this->get(route('notes.inbox'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('notes', 0)
+            ->has('later', 0)
+            ->where('inboxCount', 0));
+    $this->get(route('projects.show', $project))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('actions', 1)
+            ->where('actions.0.body', 'Ask Maya about onboarding')
+            ->where('actions.0.done', false)
+            ->where('actions.0.capture.body', 'Ask Maya what confused her.')
+            ->where('actions.0.capture.source.href', route('items.show', $source)));
+
+    $action = ProjectAction::forProject($project)->sole();
+    $this->delete(route('projects.actions.destroy', [$project, $action]))->assertRedirect();
+    $this->get(route('notes.inbox'))
+        ->assertInertia(fn (Assert $page) => $page->where('notes.0.id', $capture->id)->where('inboxCount', 1));
+});
+
+it('refuses to turn a capture into a checkbox on another user’s project', function () {
+    $capture = Note::factory()->fleeting()->create();
+    $project = Note::factory()->create(['type' => NoteType::Project]);
+
+    $this->actingAs($capture->user)
+        ->post(route('notes.fleeting.task', $capture), ['project_id' => $project->id, 'body' => $capture->body])
+        ->assertSessionHasErrors('project_id');
+
+    expect($capture->fresh()->reviewed_at)->toBeNull();
 });

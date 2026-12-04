@@ -42,8 +42,8 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
-            'notesCount' => fn (): ?int => $request->user()?->notes()->where('type', NoteType::Note)->count(),
-            'inboxCount' => fn (): ?int => $request->user()?->notes()->where('type', NoteType::Fleeting)->count(),
+            'notesCount' => fn (): ?int => $request->user()?->notes()->where('type', NoteType::Atomic)->count(),
+            'inboxCount' => fn (): ?int => $request->user()?->notes()->where('type', NoteType::Fleeting)->whereNull('later_at')->whereNull('reviewed_at')->count(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

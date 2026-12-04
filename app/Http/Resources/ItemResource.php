@@ -23,6 +23,7 @@ class ItemResource extends ItemSummaryResource
             'transcript' => $this->transcript,
             'transcript_status' => $this->transcript_status,
             'note' => $this->note,
+            'source_overview' => $this->source_overview,
             'feed' => $this->whenLoaded('feed', fn () => $this->feed ? ['id' => $this->feed->id, 'title' => $this->feed->title] : null),
         ];
     }

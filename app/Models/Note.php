@@ -25,18 +25,27 @@ use Illuminate\Support\Str;
  * @property string|null $body
  * @property string|null $capture
  * @property int|null $item_id
+ * @property int|null $origin_note_id
+ * @property Carbon|null $later_at
+ * @property Carbon|null $reviewed_at
+ * @property Carbon|null $start_date
+ * @property Carbon|null $due_date
+ * @property string|null $project_state
  * @property Carbon|null $filed_at
  * @property bool $nudges_enabled
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['type', 'title', 'body', 'capture', 'item_id', 'filed_at', 'nudges_enabled'])]
+#[Fillable([
+    'type', 'title', 'body', 'capture', 'item_id', 'filed_at', 'nudges_enabled', 'origin_note_id',
+    'later_at', 'reviewed_at', 'start_date', 'due_date', 'project_state',
+])]
 class Note extends Model
 {
     /**
      * The sections a new note starts with: the idea in my own words, then why I believe it.
      */
-    public const string Template = "## Idea\n\n## Reasoning\n";
+    public const string Template = "## Idea\n\n## Reasoning / example\n";
 
     /**
      * Words too common to say two notes are about the same thing.
@@ -56,6 +65,10 @@ class Note extends Model
         return [
             'type' => NoteType::class,
             'filed_at' => 'datetime',
+            'later_at' => 'datetime',
+            'reviewed_at' => 'datetime',
+            'start_date' => 'date',
+            'due_date' => 'date',
             'nudges_enabled' => 'boolean',
         ];
     }
@@ -86,6 +99,18 @@ class Note extends Model
     public function item(): BelongsTo
     {
         return $this->belongsTo(Item::class);
+    }
+
+    /** @return BelongsTo<Note, $this> */
+    public function origin(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'origin_note_id');
+    }
+
+    /** @return HasMany<Note, $this> */
+    public function developedNotes(): HasMany
+    {
+        return $this->hasMany(self::class, 'origin_note_id')->where('type', NoteType::Atomic);
     }
 
     /**
@@ -139,7 +164,7 @@ class Note extends Model
 
         return self::query()
             ->where('user_id', $this->user_id)
-            ->where('type', NoteType::Note)
+            ->where('type', NoteType::Atomic)
             ->whereKeyNot($this->getKey())
             ->where(function (Builder $query) use ($words): void {
                 foreach ($words as $word) {
@@ -201,7 +226,7 @@ class Note extends Model
     {
         return self::query()
             ->where('user_id', $this->user_id)
-            ->where('type', NoteType::Note)
+            ->where('type', NoteType::Atomic)
             ->whereNotNull('filed_at')
             ->whereKeyNot($this->getKey())
             ->exists();

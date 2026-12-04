@@ -5,6 +5,7 @@
     import { connect, searchNotes, switcher } from '@/lib/notes-ui.svelte';
     import { show as showItem } from '@/routes/items';
     import { inbox, show as showNote, store } from '@/routes/notes';
+    import { show as showProject } from '@/routes/projects';
     import type { NoteSearchResult } from '@/types';
 
     type Row = NoteSearchResult | { kind: 'create'; title: string };
@@ -18,7 +19,7 @@
     const onNotePage = $derived(page.component === 'notes/Show');
     const rows = $derived<Row[]>(query.trim() ? [...results, { kind: 'create', title: query.trim() }] : results);
 
-    const labels: Record<Row['kind'], string> = { note: 'Note', source: 'Source', fleeting: 'Fleeting', create: '+' };
+    const labels: Record<Row['kind'], string> = { note: 'Atomic', source: 'Source', fleeting: 'Fleeting', literature: 'Literature', project: 'Project', create: '+' };
 
     $effect(() => {
         if (switcher.open) {
@@ -49,6 +50,10 @@
             router.visit(showNote.url(row.id));
         } else if (row.kind === 'source') {
             router.visit(showItem.url(row.id));
+        } else if (row.kind === 'literature' && row.item_id !== undefined) {
+            router.visit(showItem.url(row.item_id, { query: { tab: 'literature', note: row.id } }));
+        } else if (row.kind === 'project') {
+            router.visit(showProject.url(row.id));
         } else {
             router.visit(inbox.url());
         }
@@ -143,7 +148,7 @@
                                 ? 'font-medium'
                                 : ''}"
                         >
-                            {row.kind === 'create' ? `New note titled “${row.title}”` : row.title}
+                            {row.kind === 'create' ? `New Atomic note titled “${row.title}”` : row.title}
                         </span>
                         {#if index === active}
                             <span class="text-xs text-muted-foreground">↵</span>

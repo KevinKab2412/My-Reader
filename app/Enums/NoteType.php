@@ -3,10 +3,12 @@
 namespace App\Enums;
 
 /**
- * The stages a note passes through: a quick capture, then a note in my own words.
+ * The kinds of notes kept in the slip-box.
  */
 enum NoteType: string
 {
     case Fleeting = 'fleeting';
-    case Note = 'note';
+    case Literature = 'literature';
+    case Atomic = 'atomic';
+    case Project = 'project';
 }

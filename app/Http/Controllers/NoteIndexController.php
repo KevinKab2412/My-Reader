@@ -118,7 +118,7 @@ class NoteIndexController extends Controller
     private function looseEnds(User $user): array
     {
         $unplaced = $user->notes()
-            ->where('type', NoteType::Note)
+            ->where('type', NoteType::Atomic)
             ->whereNull('filed_at')
             ->whereDoesntHave('outgoingLinks')
             ->whereDoesntHave('incomingLinks')
@@ -126,7 +126,7 @@ class NoteIndexController extends Controller
             ->get(['id', 'title']);
 
         $lonely = $user->notes()
-            ->where('type', NoteType::Note)
+            ->where('type', NoteType::Atomic)
             ->whereNotNull('filed_at')
             ->withCount(['outgoingLinks', 'incomingLinks'])
             ->latest('updated_at')

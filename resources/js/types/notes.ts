@@ -1,4 +1,4 @@
-export type NoteType = 'fleeting' | 'note';
+export type NoteType = 'fleeting' | 'literature' | 'atomic' | 'project';
 
 export type Note = {
     id: number;
@@ -45,7 +45,8 @@ export type NoteNeighbourhood = {
 };
 
 export type NoteSearchResult = {
-    kind: 'note' | 'source' | 'fleeting';
+    kind: 'note' | 'source' | 'fleeting' | 'literature' | 'project';
+    item_id?: number;
     id: number;
     title: string;
     snippet: string | null;
@@ -54,6 +55,9 @@ export type NoteSearchResult = {
 export type NoteReference = {
     id: number;
     quote: string;
+    highlight_id: number | null;
+    source_url: string | null;
+    source_title: string | null;
     item: { id: number; title: string; site: string | null } | null;
 };
 

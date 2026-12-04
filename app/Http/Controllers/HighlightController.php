@@ -8,6 +8,7 @@ use App\Models\Highlight;
 use App\Models\Item;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
 
 class HighlightController extends Controller
 {
@@ -15,13 +16,15 @@ class HighlightController extends Controller
     {
         Gate::authorize('update', $item);
 
-        $item->highlights()->create([
+        $highlight = $item->highlights()->create([
             'quote' => $request->validated('quote'),
             'prefix' => $request->validated('prefix') ?? '',
             'suffix' => $request->validated('suffix') ?? '',
             'position' => $request->validated('position'),
             'note' => $request->validated('note'),
         ]);
+
+        Inertia::flash('highlightId', $highlight->id);
 
         return back();
     }

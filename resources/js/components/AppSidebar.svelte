@@ -4,6 +4,7 @@
     import House from '@lucide/svelte/icons/house';
     import BookOpen from '@lucide/svelte/icons/book-open';
     import Inbox from '@lucide/svelte/icons/inbox';
+    import Folder from '@lucide/svelte/icons/folder';
     import NotebookText from '@lucide/svelte/icons/notebook-text';
     import PencilLine from '@lucide/svelte/icons/pencil-line';
     import Library from '@lucide/svelte/icons/library';
@@ -27,6 +28,8 @@
     import { dashboard, library } from '@/routes';
     import { inbox, index as notesIndex } from '@/routes/notes';
     import { index as keywordsIndex } from '@/routes/notes/keywords';
+    import { index as literatureIndex } from '@/routes/notes/literature';
+    import { index as projectsIndex } from '@/routes/projects';
     import { index as manageFeeds } from '@/routes/feeds';
 
     let {
@@ -99,11 +102,23 @@
                     badge: () => (page.props.inboxCount as number | null) ?? 0,
                 },
                 {
-                    title: 'Notes',
+                    title: 'Literature',
+                    href: literatureIndex.url(),
+                    icon: BookOpen,
+                    isActive: (path) => path === literatureIndex.url(),
+                },
+                {
+                    title: 'Atomic',
                     href: notesIndex.url(),
                     icon: NotebookText,
-                    isActive: (path) => path.startsWith(notesIndex.url()) && path !== inbox.url() && path !== keywordsIndex.url(),
+                    isActive: (path) => path.startsWith(notesIndex.url()) && path !== inbox.url() && path !== keywordsIndex.url() && path !== literatureIndex.url(),
                     badge: () => (page.props.notesCount as number | null) ?? 0,
+                },
+                {
+                    title: 'Projects',
+                    href: projectsIndex.url(),
+                    icon: Folder,
+                    isActive: (path) => path.startsWith(projectsIndex.url()),
                 },
                 {
                     title: 'Index',

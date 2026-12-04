@@ -2,7 +2,7 @@
     import { index } from '@/routes/notes';
 
     export const layout = {
-        breadcrumbs: [{ title: 'Notes', href: index() }],
+        breadcrumbs: [{ title: 'Atomic', href: index() }],
     };
 </script>
 
@@ -18,13 +18,13 @@
     const drafts = $derived(notes.filter((note) => note.filed_at === null).length);
 </script>
 
-<AppHead title="Notes" />
+<AppHead title="Atomic notes" />
 
 <div class="mx-auto flex w-full max-w-176 flex-col gap-8 px-4 py-12">
     <header class="flex items-end justify-between gap-6">
         <div class="flex flex-col gap-2">
             <h1 class="text-[30px] leading-9 font-semibold tracking-[-0.02em]">
-                Notes <span class="text-muted-foreground">{notes.length}</span>
+                Atomic notes <span class="text-muted-foreground">{notes.length}</span>
             </h1>
             <p class="max-w-140 text-sm leading-5.5 text-muted-foreground">
                 One idea each, in your own words.{drafts > 0 ? ` ${drafts} ${drafts === 1 ? 'draft is' : 'drafts are'} waiting for a place.` : ''}
@@ -35,14 +35,14 @@
             class="h-8 shrink-0 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground hover:bg-primary/90"
             onclick={() => router.post(store.url())}
         >
-            New note
+            New Atomic note
         </button>
     </header>
 
     {#if notes.length === 0}
         <div class="flex flex-col items-center gap-2 py-16 text-center">
-            <p class="font-serif text-xl">No notes yet.</p>
-            <p class="text-sm text-muted-foreground">Develop a thought from your Inbox, or start a new note.</p>
+            <p class="font-serif text-xl">No Atomic notes yet.</p>
+            <p class="text-sm text-muted-foreground">Develop a Literature note or a Fleeting capture, or start a new Atomic note.</p>
         </div>
     {:else}
         <ul class="flex flex-col">

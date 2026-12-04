@@ -85,12 +85,14 @@
                 bind:value={body}
                 {onkeydown}
                 aria-label="Capture a thought"
+                aria-describedby="capture-help"
                 placeholder="Jot it down before it goes…"
                 class="min-h-33 w-full resize-none bg-transparent px-4.5 pt-3.5 pb-4.5 font-serif text-lg leading-7.5 outline-none placeholder:text-neutral-400"
             ></textarea>
             {#if error}
                 <p class="px-4.5 pb-2 text-sm text-destructive">{error}</p>
             {/if}
+            <p id="capture-help" class="px-4.5 pb-2 text-xs text-muted-foreground">Capture quickly. No need to explain, connect, or polish yet.</p>
             <div class="flex items-center justify-between gap-3 rounded-b-xl border-t bg-sidebar py-2.5 pr-3 pl-4.5">
                 <div class="min-w-0">
                     {#if reading && attach}

@@ -10,11 +10,13 @@ use App\Http\Requests\ClipUrlRequest;
 use App\Http\Requests\UpdateItemRequest;
 use App\Http\Resources\HighlightResource;
 use App\Http\Resources\ItemResource;
+use App\Http\Resources\LiteratureNoteResource;
 use App\Jobs\FetchItemContent;
 use App\Models\Item;
 use App\Services\YouTube\YouTube;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -54,7 +56,12 @@ class ItemController extends Controller
 
         return Inertia::render('items/Show', [
             'item' => ItemResource::make($item),
-            'highlights' => HighlightResource::collection($item->highlights()->with('developedInto')->get()),
+            'highlights' => fn () => HighlightResource::collection($item->highlights()->with('developedInto')->get()),
+            'literatureNotes' => fn () => LiteratureNoteResource::collection($item->literatureNotes()
+                ->with(['references', 'developedNotes:id,origin_note_id,title'])
+                ->latest('updated_at')
+                ->latest('id')
+                ->get()),
         ]);
     }
 
@@ -68,6 +75,13 @@ class ItemController extends Controller
 
         if ($request->has('note')) {
             $item->update(['note' => $request->validated('note')]);
+        }
+
+        if ($request->has('source_overview')) {
+            DB::transaction(function () use ($item, $request): void {
+                $locked = Item::query()->lockForUpdate()->findOrFail($item->id);
+                $locked->update(['source_overview' => array_replace($locked->source_overview ?? [], $request->validated('source_overview'))]);
+            });
         }
 
         return back();

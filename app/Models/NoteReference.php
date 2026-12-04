@@ -16,10 +16,16 @@ use Illuminate\Support\Carbon;
  * @property int|null $highlight_id
  * @property int|null $item_id
  * @property string $quote
+ * @property int|null $position
+ * @property string|null $source_url
+ * @property string|null $source_title
+ * @property string|null $point
+ * @property string|null $context
+ * @property string|null $response
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['highlight_id', 'item_id', 'quote'])]
+#[Fillable(['highlight_id', 'item_id', 'quote', 'position', 'source_url', 'source_title', 'point', 'context', 'response'])]
 class NoteReference extends Model
 {
     /**

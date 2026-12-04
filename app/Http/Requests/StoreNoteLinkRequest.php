@@ -25,7 +25,7 @@ class StoreNoteLinkRequest extends FormRequest
                 'required',
                 'integer',
                 Rule::notIn([$note->id]),
-                Rule::exists('notes', 'id')->where('user_id', $this->user()?->id)->where('type', NoteType::Note->value),
+                Rule::exists('notes', 'id')->where('user_id', $this->user()?->id)->where('type', NoteType::Atomic->value),
             ],
             'relation' => ['required', new Enum(NoteRelation::class)],
             'reason' => [

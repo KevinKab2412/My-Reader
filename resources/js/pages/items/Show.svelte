@@ -1,6 +1,6 @@
 <script lang="ts">
     import { toast } from 'svelte-sonner';
-    import { Form, router, setLayoutProps, usePoll } from '@inertiajs/svelte';
+    import { Form, page, router, setLayoutProps, usePoll } from '@inertiajs/svelte';
     import ExternalLink from '@lucide/svelte/icons/external-link';
     import Highlighter from '@lucide/svelte/icons/highlighter';
     import LoaderCircle from '@lucide/svelte/icons/loader-circle';
@@ -10,6 +10,8 @@
     import AppHead from '@/components/AppHead.svelte';
     import InputError from '@/components/InputError.svelte';
     import InfoPanel from '@/components/reader/InfoPanel.svelte';
+    import LiteratureCard from '@/components/reader/LiteratureCard.svelte';
+    import LiteratureDialog from '@/components/reader/LiteratureDialog.svelte';
     import NotebookPanel from '@/components/reader/NotebookPanel.svelte';
     import { Button } from '@/components/ui/button';
     import { Skeleton } from '@/components/ui/skeleton';
@@ -29,9 +31,14 @@
     import { library } from '@/routes';
     import { store as storeHighlight } from '@/routes/highlights';
     import { fetch as fetchTranscript, update as updateTranscript } from '@/routes/items/transcript';
-    import type { Highlight, Item } from '@/types';
+    import type { Highlight } from '@/types';
+    import type { LiteratureItem, LiteratureNote, LiteratureReference } from '@/types/literature';
 
-    let { item, highlights }: { item: Item; highlights: Highlight[] } = $props();
+    let {
+        item,
+        highlights,
+        literatureNotes,
+    }: { item: LiteratureItem; highlights: Highlight[]; literatureNotes: LiteratureNote[] } = $props();
 
     $effect(() => {
         setLayoutProps({
@@ -52,7 +59,35 @@
         }
     });
 
-    let tab = $state<'info' | 'notebook'>('notebook');
+    type ReaderTab = 'read' | 'literature';
+    type PassageJump = { id: number; quote?: string; sourceUrl?: string };
+
+    let tab = $state<ReaderTab>('read');
+    let selectedLiterature = $state<number | null>(null);
+    let openHighlight = $state<number | null>(null);
+    let savingHighlight = $state(false);
+    let pendingJump = $state<PassageJump | null>(null);
+    let unavailablePassage = $state<PassageJump | null>(null);
+    let readScroll = 0;
+    let indexedRoot = $state<HTMLElement | null>(null);
+    const modalHighlight = $derived(highlights.find((highlight) => highlight.id === openHighlight));
+
+    $effect(() => {
+        const query = new URL(page.url, 'http://localhost').searchParams;
+        const highlight = Number(query.get('highlight'));
+        const note = Number(query.get('note'));
+
+        const requestedTab = query.get('tab') === 'literature' && !highlight ? 'literature' : 'read';
+        tab = requestedTab;
+        selectedLiterature = note || null;
+        if (highlight) {
+            pendingJump = { id: highlight };
+        }
+
+        if (requestedTab === 'literature' && note) {
+            scrollToLiterature(note);
+        }
+    });
     let contentRoot = $state<HTMLElement | null>(null);
     let player = $state<HTMLIFrameElement | null>(null);
     let index = $state.raw<TextIndex | null>(null);
@@ -148,8 +183,13 @@
         void item.content_html;
         void item.transcript;
 
+        let cancelled = false;
         void tick().then(() => {
+            if (cancelled) return;
+
+            indexedRoot = root;
             if (!root) {
+                index = null;
                 spans = new Map();
                 paint('reader-highlight', []);
 
@@ -169,6 +209,29 @@
 
             spans = next;
         });
+
+        return () => { cancelled = true; };
+    });
+
+    $effect(() => {
+        const jump = pendingJump;
+        const hasReadableText = item.kind === 'video' ? hasTranscript : Boolean(item.content_html);
+        if (!jump || tab !== 'read' || item.fetch_status === 'pending' || indexedRoot !== contentRoot || (hasReadableText && !contentRoot)) {
+            return;
+        }
+
+        activeId = jump.id;
+        if (spans.has(jump.id)) {
+            reveal(jump.id);
+        } else {
+            unavailablePassage = {
+                id: jump.id,
+                quote: jump.quote ?? highlights.find((highlight) => highlight.id === jump.id)?.quote,
+                sourceUrl: jump.sourceUrl ?? item.url,
+            };
+            void tick().then(() => document.getElementById('saved-passage')?.scrollIntoView({ block: 'center' }));
+        }
+        pendingJump = null;
     });
 
     $effect(() => {
@@ -235,7 +298,7 @@
         for (const [id, span] of spans) {
             if (offset >= span.start && offset < span.end) {
                 activeId = id;
-                tab = 'notebook';
+                document.getElementById('reader-passage-card-' + id)?.scrollIntoView({ block: 'nearest' });
 
                 return;
             }
@@ -249,7 +312,7 @@
     }
 
     function createHighlight(withNote: boolean) {
-        if (!pending) {
+        if (!pending || savingHighlight) {
             return;
         }
 
@@ -261,24 +324,65 @@
             preserveScroll: true,
             preserveState: true,
             only: ['highlights'],
-            onSuccess: () => {
-                const created = highlights.find((h) => h.position === anchor.position && h.quote === anchor.quote);
-
-                if (created && withNote) {
-                    tab = 'notebook';
-                    activeId = created.id;
+            onStart: () => (savingHighlight = true),
+            onFinish: () => (savingHighlight = false),
+            onSuccess: (response) => {
+                const highlightId = response.flash.highlightId;
+                if (withNote && typeof highlightId === 'number') {
+                    activeId = highlightId;
+                    openHighlight = highlightId;
                 }
             },
             onError: (errors) => toast.error(Object.values(errors)[0] ?? 'Could not save this highlight.'),
         });
     }
 
-    function reveal(highlight: Highlight) {
-        const span = spans.get(highlight.id);
+    function passageElement(id: number) {
+        const span = spans.get(id);
         const range = span && index ? rangeFor(index, span) : null;
-        const element = range?.startContainer.parentElement;
+        return range?.startContainer.parentElement;
+    }
 
-        element?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    function passageTimestamp(id: number): number | null {
+        const start = passageElement(id)?.closest<HTMLElement>('[data-start]')?.dataset.start;
+        return start === undefined ? null : Number(start);
+    }
+
+    function reveal(id: number) {
+        const timestamp = passageTimestamp(id);
+        if (timestamp !== null) tracked?.seek(timestamp);
+        passageElement(id)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+
+    function switchTab(next: ReaderTab, restoreReadScroll = true) {
+        if (next === tab) return;
+        if (tab === 'read') readScroll = window.scrollY;
+
+        tab = next;
+        pending = null;
+        if (next === 'read' && restoreReadScroll) {
+            void tick().then(() => window.scrollTo({ top: readScroll }));
+        } else if (next === 'literature') {
+            void tick().then(() => window.scrollTo({ top: 0 }));
+        }
+    }
+
+    function scrollToLiterature(noteId: number) {
+        void tick().then(() => document.getElementById('literature-' + noteId)?.scrollIntoView({ block: 'start' }));
+    }
+
+    function openLiterature(noteId: number) {
+        selectedLiterature = noteId;
+        switchTab('literature');
+        scrollToLiterature(noteId);
+    }
+
+    function jumpToPassage(reference: LiteratureReference) {
+        if (reference.highlight_id === null) return;
+
+        unavailablePassage = null;
+        switchTab('read', false);
+        pendingJump = { id: reference.highlight_id, quote: reference.quote, sourceUrl: reference.source_url ?? undefined };
     }
 
     function seek(seconds: number) {
@@ -291,6 +395,31 @@
 
 <AppHead title={item.title} />
 
+<div class="flex flex-wrap items-center gap-1 border-b px-4 md:px-8" aria-label="Source view">
+    <button
+        type="button"
+        class="border-b-2 px-3 py-2.5 text-sm {tab === 'read' ? 'border-primary font-medium' : 'border-transparent text-muted-foreground'}"
+        aria-pressed={tab === 'read'}
+        onclick={() => switchTab('read')}
+    >Read</button>
+    <button
+        type="button"
+        class="border-b-2 px-3 py-2.5 text-sm {tab === 'literature' ? 'border-primary font-medium' : 'border-transparent text-muted-foreground'}"
+        aria-pressed={tab === 'literature'}
+        onclick={() => switchTab('literature')}
+    >Literature notes <span class="ml-1 text-xs text-muted-foreground">{literatureNotes.length}</span></button>
+</div>
+
+{#if tab === 'literature'}
+    <main class="mx-auto flex w-full max-w-176 flex-col gap-3 px-4 py-6 md:px-8">
+        <h1 class="text-xl font-semibold">{item.title}</h1>
+        {#each literatureNotes as note (note.id)}
+            <LiteratureCard {note} itemId={item.id} selected={selectedLiterature === note.id} onJump={jumpToPassage} />
+        {:else}
+            <p class="text-sm text-muted-foreground">Choose Highlight + note while reading to start a Literature note from a passage.</p>
+        {/each}
+    </main>
+{:else}
 <div class="flex min-h-0 flex-1 flex-col lg:flex-row">
     <main class="min-w-0 flex-1 px-4 py-6 md:px-8">
         <div class="mx-auto flex max-w-[44rem] flex-col gap-6">
@@ -303,6 +432,19 @@
                     </a>
                 </p>
             </header>
+
+            {#if unavailablePassage}
+                <section id="saved-passage" class="flex scroll-mt-4 flex-col gap-2 rounded-md border p-4">
+                    <p class="text-sm font-medium">This passage is no longer in the text.</p>
+                    {#if unavailablePassage.quote}
+                        <blockquote class="border-l-2 border-yellow-400 pl-3 font-serif">{unavailablePassage.quote}</blockquote>
+                    {/if}
+                    {#if unavailablePassage.sourceUrl}
+                        <a href={unavailablePassage.sourceUrl} target="_blank" rel="noopener noreferrer" class="self-start text-sm underline">Open source</a>
+                    {/if}
+                    <Button variant="ghost" size="sm" class="self-start" onclick={() => (unavailablePassage = null)}>Dismiss</Button>
+                </section>
+            {/if}
 
             {#if item.kind === 'video' && item.video_id}
                 <div class="z-10 aspect-video w-full overflow-hidden rounded-lg bg-black md:sticky md:top-0">
@@ -396,7 +538,7 @@
                     {:else if item.fetch_status !== 'pending'}
                         <div class="flex flex-col items-start gap-3 rounded-md border border-dashed p-4 text-sm text-muted-foreground">
                             <p>
-                                No transcript could be fetched for this video. You can still watch it and take notes in the Source note,
+                                No transcript could be fetched for this video. You can still watch it and take notes in the Source overview,
                                 or paste the transcript to read and highlight it here.
                             </p>
                             <Button
@@ -453,29 +595,37 @@
         </div>
     </main>
 
-    <aside class="w-full shrink-0 border-t lg:sticky lg:top-0 lg:h-[calc(100svh-4rem)] lg:w-80 lg:overflow-y-auto lg:border-t-0 lg:border-l">
-        <div class="sticky top-0 z-10 flex border-b bg-background" role="tablist">
-            {#each [['info', 'Info'], ['notebook', 'Source note']] as [value, label] (value)}
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === value}
-                    class="flex-1 border-b-2 px-3 py-2.5 text-sm {tab === value ? 'border-primary font-medium' : 'border-transparent text-muted-foreground'}"
-                    onclick={() => (tab = value as 'info' | 'notebook')}
-                >
-                    {label}
-                </button>
-            {/each}
-        </div>
-        <div class="p-4">
-            {#if tab === 'info'}
-                <InfoPanel {item} highlightCount={highlights.length} />
-            {:else}
-                <NotebookPanel {item} {highlights} located={new Set(spans.keys())} bind:activeId onReveal={reveal} />
-            {/if}
-        </div>
+    <aside class="flex w-full shrink-0 flex-col gap-3 border-t p-4 lg:sticky lg:top-0 lg:h-[calc(100svh-4rem)] lg:w-80 lg:overflow-y-auto lg:border-t-0 lg:border-l">
+        {#key item.id}
+            <NotebookPanel
+                {item}
+                {highlights}
+                notes={literatureNotes}
+                located={indexedRoot === contentRoot && item.fetch_status !== 'pending' ? new Set(spans.keys()) : null}
+                bind:activeId
+                onReveal={(highlight) => reveal(highlight.id)}
+                onNote={(highlight) => (openHighlight = highlight.id)}
+                onOpenLiterature={openLiterature}
+            />
+        {/key}
+        <details class="rounded-md border p-3 text-sm">
+            <summary class="cursor-pointer font-medium">Info</summary>
+            <div class="mt-3"><InfoPanel {item} highlightCount={highlights.length} /></div>
+        </details>
     </aside>
 </div>
+{/if}
+
+{#if modalHighlight}
+    {#key modalHighlight.id}
+        <LiteratureDialog
+            highlight={modalHighlight}
+            notes={literatureNotes}
+            timestamp={passageTimestamp(modalHighlight.id)}
+            onClose={() => (openHighlight = null)}
+        />
+    {/key}
+{/if}
 
 {#if pending}
     <div
@@ -487,7 +637,7 @@
             <Highlighter class="size-4" /> Highlight
         </Button>
         <Button size="sm" variant="outline" onmousedown={(event: MouseEvent) => event.preventDefault()} onclick={() => createHighlight(true)}>
-            <MessageSquarePlus class="size-4" /> Add note
+            <MessageSquarePlus class="size-4" /> Highlight + note
         </Button>
     </div>
 {/if}

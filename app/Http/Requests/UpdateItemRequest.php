@@ -16,6 +16,8 @@ class UpdateItemRequest extends FormRequest
         return [
             'location' => ['sometimes', Rule::enum(ItemLocation::class)],
             'note' => ['sometimes', 'nullable', 'string', 'max:20000'],
+            'source_overview' => ['sometimes', 'array:capture,questions,follow_up'],
+            'source_overview.*' => ['nullable', 'string', 'max:20000'],
         ];
     }
 }

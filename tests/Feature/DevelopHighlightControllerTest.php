@@ -6,17 +6,20 @@ use App\Models\Note;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
-it('develops a highlight into an empty draft that references it', function () {
+it('starts a Literature note from a highlight with its exact evidence', function () {
     $highlight = Highlight::factory()->create(['quote' => 'Collecting is not knowing.']);
     $user = $highlight->item->user;
 
-    $response = $this->actingAs($user)->post(route('highlights.develop', $highlight));
+    $this->actingAs($user)->post(route('highlights.literature.store', $highlight), [
+        'title' => 'What collecting does',
+        'body' => 'The author distinguishes collecting from understanding.',
+    ])->assertRedirect();
 
     $note = $user->notes()->sole();
-    $response->assertRedirect(route('notes.show', $note));
+
     expect($note)
-        ->type->toBe(NoteType::Note)
-        ->body->toBe(Note::Template)
+        ->type->toBe(NoteType::Literature)
+        ->body->toBe('The author distinguishes collecting from understanding.')
         ->item_id->toBe($highlight->item_id)
         ->and($note->references()->sole())
         ->highlight_id->toBe($highlight->id)
@@ -26,9 +29,12 @@ it('develops a highlight into an empty draft that references it', function () {
 it('shows the reference on the note and the note on the highlight', function () {
     $highlight = Highlight::factory()->create(['quote' => 'Collecting is not knowing.']);
     $user = $highlight->item->user;
-    $this->actingAs($user)->post(route('highlights.develop', $highlight));
-    $note = $user->notes()->sole();
-    $note->update(['title' => 'Collecting feels like learning']);
+    $note = Note::factory()->for($user)->for($highlight->item)->create(['title' => 'Collecting feels like learning']);
+    $note->references()->create([
+        'highlight_id' => $highlight->id,
+        'item_id' => $highlight->item_id,
+        'quote' => $highlight->quote,
+    ]);
 
     $this->actingAs($user)
         ->get(route('notes.show', $note))
@@ -44,7 +50,9 @@ it('shows the reference on the note and the note on the highlight', function () 
 
 it('keeps the reference when the highlight is removed', function () {
     $highlight = Highlight::factory()->create(['quote' => 'Collecting is not knowing.']);
-    $this->actingAs($highlight->item->user)->post(route('highlights.develop', $highlight));
+    $this->actingAs($highlight->item->user)->post(route('highlights.literature.store', $highlight), [
+        'title' => 'What collecting does',
+    ])->assertRedirect();
 
     $highlight->delete();
 
@@ -55,7 +63,7 @@ it('refuses someone else\'s highlight', function () {
     $highlight = Highlight::factory()->create();
 
     $this->actingAs(User::factory()->create())
-        ->post(route('highlights.develop', $highlight))
+        ->post(route('highlights.literature.store', $highlight), ['title' => 'Unauthorized'])
         ->assertNotFound();
 
     expect(Note::count())->toBe(0);

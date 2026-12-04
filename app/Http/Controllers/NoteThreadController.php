@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Ai\Agents\MarginAgent;
+use App\Enums\NoteType;
 use App\Enums\ThreadKind;
 use App\Http\Requests\StoreNoteThreadRequest;
 use App\Models\Note;
@@ -30,6 +31,8 @@ class NoteThreadController extends Controller
     public function store(StoreNoteThreadRequest $request, Note $note): RedirectResponse
     {
         Gate::authorize('update', $note);
+
+        abort_unless($note->type === NoteType::Atomic, 404);
 
         $kind = $request->enum('kind', ThreadKind::class) ?? ThreadKind::Question;
         $automatic = $request->boolean('automatic');
@@ -135,6 +138,8 @@ class NoteThreadController extends Controller
     public function nudges(Request $request, Note $note): RedirectResponse
     {
         Gate::authorize('update', $note);
+
+        abort_unless($note->type === NoteType::Atomic, 404);
 
         $validated = $request->validate([
             'enabled' => ['required', 'boolean'],

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\FetchStatus;
 use App\Enums\ItemKind;
 use App\Enums\ItemLocation;
+use App\Enums\NoteType;
 use App\Enums\TranscriptStatus;
 use Database\Factories\ItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -38,6 +39,7 @@ use Illuminate\Support\Carbon;
  * @property list<array{start: float|null, text: string, lines?: list<array{start: float|null, text: string}>}>|null $transcript
  * @property TranscriptStatus|null $transcript_status
  * @property string|null $note
+ * @property array{capture?: string|null, questions?: string|null, follow_up?: string|null}|null $source_overview
  * @property Carbon|null $location_changed_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -46,7 +48,7 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'guid', 'url', 'kind', 'location', 'fetch_status', 'fetch_error', 'title', 'excerpt', 'author',
     'site_name', 'thumbnail_url', 'published_at', 'content_html', 'has_full_content', 'word_count',
-    'video_id', 'transcript', 'transcript_status', 'note', 'location_changed_at',
+    'video_id', 'transcript', 'transcript_status', 'note', 'source_overview', 'location_changed_at',
 ])]
 class Item extends Model
 {
@@ -66,6 +68,7 @@ class Item extends Model
             'fetch_status' => FetchStatus::class,
             'transcript_status' => TranscriptStatus::class,
             'transcript' => 'array',
+            'source_overview' => 'array',
             'has_full_content' => 'boolean',
             'published_at' => 'datetime',
             'location_changed_at' => 'datetime',
@@ -94,6 +97,12 @@ class Item extends Model
     public function highlights(): HasMany
     {
         return $this->hasMany(Highlight::class)->orderBy('position');
+    }
+
+    /** @return HasMany<Note, $this> */
+    public function literatureNotes(): HasMany
+    {
+        return $this->hasMany(Note::class)->where('type', NoteType::Literature);
     }
 
     /**

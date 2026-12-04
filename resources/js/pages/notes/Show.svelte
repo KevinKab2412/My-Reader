@@ -10,6 +10,7 @@
     import { destroy, file, index, nudges, show, store } from '@/routes/notes';
     import { show as showItem } from '@/routes/items';
     import { destroy as destroyLink, store as storeLink } from '@/routes/notes/links';
+    import { destroy as destroyReference } from '@/routes/notes/references';
     import type { Note, NoteBrief, NoteLinkEntry, NoteNeighbourhood, NoteReference, NoteRelation, NoteThread } from '@/types';
 
     type Need = 'title' | 'idea' | 'place';
@@ -19,6 +20,7 @@
         missingForFiling,
         neighbourhood,
         references,
+        origin = null,
         nearby,
         threads = [],
         marginReady = false,
@@ -28,13 +30,12 @@
         missingForFiling: Need[];
         neighbourhood: NoteNeighbourhood;
         references: NoteReference[];
+        origin?: { id: number; title: string | null; item_id: number | null } | null;
         nearby: NoteBrief[];
         threads?: NoteThread[];
         marginReady?: boolean;
         errors?: Record<string, string>;
     } = $props();
-
-    let showPinned = $state(true);
 
     // svelte-ignore state_referenced_locally
     let title = $state(note.title ?? '');
@@ -55,7 +56,7 @@
     function toggleNudges() {
         router.patch(nudges.url(note.id), { enabled: !note.nudges_enabled }, { async: true, preserveScroll: true, preserveState: true, only: ['note'] });
     }
-    const heading = $derived(title.trim() || 'New note');
+    const heading = $derived(title.trim() || 'New Atomic note');
     const isAlone = $derived(
         !neighbourhood.up &&
             !neighbourhood.prev &&
@@ -69,7 +70,7 @@
     $effect(() => {
         setLayoutProps({
             breadcrumbs: [
-                { title: 'Notes', href: index() },
+                { title: 'Atomic', href: index() },
                 { title: filed ? heading : `${heading} · draft`, href: '#' },
             ],
         });
@@ -107,6 +108,13 @@
 
     function unlink(entry: NoteLinkEntry) {
         router.delete(destroyLink.url(entry.link_id), { preserveScroll: true, only: ['neighbourhood', 'missingForFiling'] });
+    }
+
+    function removeReference(reference: NoteReference) {
+        router.delete(destroyReference.url({ note: note.id, reference: reference.id }), {
+            preserveScroll: true,
+            only: ['references', 'errors'],
+        });
     }
 
     function continueLine() {
@@ -149,7 +157,7 @@
     <h2 class="text-[11px] leading-3.5 font-semibold tracking-[0.06em] text-muted-foreground uppercase">{text}</h2>
 {/snippet}
 
-<div class="flex min-h-[calc(100svh-4rem)] w-full">
+<div class="flex min-h-[calc(100svh-4rem)] w-full flex-col lg:flex-row">
     <div class="flex min-w-0 flex-1 justify-center px-6 pt-9 pb-24">
         <div class="flex w-full max-w-160 flex-col gap-5.5">
             {#if neighbourhood.trail.length > 0}
@@ -163,31 +171,22 @@
                 </nav>
             {/if}
 
-            {#if references.length > 0 && !filed && showPinned}
-                {@const pinned = references[0]}
-                <div class="flex flex-col gap-2 rounded-md border border-yellow-200 bg-yellow-50 px-3.5 py-3 dark:border-yellow-900 dark:bg-yellow-950/40">
-                    <div class="flex items-center justify-between">
-                        <span class="text-[11px] leading-3.5 font-semibold tracking-[0.06em] text-yellow-800 uppercase dark:text-yellow-300">Developing from a highlight</span>
-                        <button type="button" class="text-xs text-yellow-700 hover:underline dark:text-yellow-400" onclick={() => (showPinned = false)}>Hide</button>
-                    </div>
-                    <p class="font-serif text-[15px] leading-5.75 text-yellow-950 dark:text-yellow-100">{pinned.quote}</p>
-                    <p class="text-xs text-yellow-700 dark:text-yellow-400">
-                        {pinned.item ? `${pinned.item.title}. ` : ''}The quote stays up here and is never copied into your note. It's already linked under References.
-                    </p>
-                </div>
-            {/if}
-
             {#key note.id}
                 <NoteWriter bind:this={writer} {note} {threads} {marginReady} bind:title bind:saving onConnect={() => openConnect()} />
             {/key}
 
-            <section class="flex flex-col gap-2.5">
-                <div class="flex items-center justify-between">
-                    <h2 class="text-xs leading-4 font-semibold tracking-[0.06em] text-muted-foreground uppercase">Connections</h2>
-                    <button type="button" class="text-[13px] leading-4 hover:underline" onclick={() => openConnect()}>
-                        + Connect <span class="text-xs text-muted-foreground">[[</span>
-                    </button>
-                </div>
+            <details class="rounded-lg border px-4 py-3">
+                <summary class="cursor-pointer text-sm font-medium">Connections ({neighbourhood.connections.length})</summary>
+                <div class="mt-3 flex flex-col gap-2.5">
+                    <p class="text-xs text-muted-foreground">
+                        Link to relevant notes and say HOW they relate: supports, challenges, qualifies, extends, or parallels. Optional compass:
+                        foundations / consequences / parallels / contrasts.
+                    </p>
+                    <p class="text-xs text-muted-foreground">
+                        In the up property, optionally add one closest related note as a list item: "[[Related note title]]". Other connections belong
+                        here. No need to invent a parent for your first note.
+                    </p>
+                    <button type="button" class="self-start text-sm hover:underline" onclick={() => openConnect()}>+ Connect</button>
                 {#each neighbourhood.connections as entry (entry.link_id)}
                     <div class="group flex items-start gap-3">
                         <span class="w-21 shrink-0 py-0.5 text-xs leading-4 font-medium {relationColours[entry.relation]}">{entry.relation}</span>
@@ -212,30 +211,61 @@
                 {:else}
                     <p class="text-[13px] text-muted-foreground">No connections yet. Say how this idea meets another, and why.</p>
                 {/each}
-            </section>
+                </div>
+            </details>
 
-            {#if references.length > 0}
-                <section class="flex flex-col gap-2.5">
-                    <h2 class="text-xs leading-4 font-semibold tracking-[0.06em] text-muted-foreground uppercase">References</h2>
-                    {#each references as reference (reference.id)}
-                        <div class="flex flex-col gap-1 border-l-2 border-yellow-400 py-0.5 pl-3">
-                            <p class="font-serif text-[15px] leading-5.75 text-neutral-700 dark:text-neutral-300">{reference.quote}</p>
-                            {#if reference.item}
-                                <p class="text-xs text-muted-foreground">
-                                    {reference.item.title}{reference.item.site ? ` · ${reference.item.site}` : ''} ·
-                                    <Link href={showItem.url(reference.item.id)} class="hover:text-foreground">open source ↗</Link>
-                                </p>
+            <details class="rounded-lg border px-4 py-3">
+                <summary class="cursor-pointer text-sm font-medium">References ({references.length})</summary>
+                <div class="mt-3 flex flex-col gap-3">
+                    <p class="text-xs text-muted-foreground">
+                        Link directly to the source passage: [[Source note title#Exact heading]] or a URL plus page/timestamp. For Readwise, use the
+                        existing Location heading. Several sources are welcome but not required.
+                    </p>
+                    {#if origin}
+                        <p class="text-sm">
+                            Developed from
+                            {#if origin.item_id}
+                                <Link href={showItem.url(origin.item_id, { query: { tab: 'literature', note: origin.id } })} class="underline">
+                                    {origin.title ?? 'Literature note'}
+                                </Link>
+                            {:else}
+                                {origin.title ?? 'Literature note'}
                             {/if}
+                        </p>
+                    {/if}
+                    {#each references as reference (reference.id)}
+                        <div class="flex flex-col gap-1 border-l-2 border-yellow-400 pl-3">
+                            <p class="font-serif text-[15px] leading-5.75 whitespace-pre-wrap">{reference.quote}</p>
+                            <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                                {#if reference.item}
+                                    <span>{reference.item.title}</span>
+                                    {#if reference.highlight_id !== null}
+                                        <Link href={showItem.url(reference.item.id, { query: { highlight: reference.highlight_id } })} class="hover:underline">
+                                            Jump to passage
+                                        </Link>
+                                    {/if}
+                                    <Link href={showItem.url(reference.item.id)} class="hover:underline">Open source</Link>
+                                {:else if reference.source_url}
+                                    <span>{reference.source_title ?? 'Saved source'}</span>
+                                    <a href={reference.source_url} target="_blank" rel="noopener noreferrer" class="hover:underline">Open source</a>
+                                {/if}
+                                {#if !filed}
+                                    <button type="button" class="hover:text-destructive" onclick={() => removeReference(reference)}>Remove reference</button>
+                                {/if}
+                            </div>
                         </div>
                     {/each}
-                </section>
-            {/if}
+                </div>
+            </details>
 
             <AskBar ready={marginReady} nudges={note.nudges_enabled ?? false} onAsk={(question) => writer?.ask(question)} onToggleNudges={toggleNudges} />
         </div>
     </div>
 
-    <aside class="flex w-75 shrink-0 flex-col gap-5.5 border-l px-4.5 py-5">
+    <aside class="flex w-full shrink-0 flex-col gap-5.5 border-t px-4.5 py-5 lg:w-75 lg:border-t-0 lg:border-l">
+        <details class="rounded-lg border px-3 py-2.5">
+            <summary class="cursor-pointer text-sm font-medium">Placement</summary>
+            <div class="mt-3 flex flex-col gap-5">
         {#if missingForFiling.includes('place') && !filed}
             <div class="flex flex-col gap-1">
                 <h2 class="text-[15px] leading-4.5 font-semibold">Place this note</h2>
@@ -334,6 +364,9 @@
                 {/each}
             </div>
         {/if}
+
+            </div>
+        </details>
 
         <div class="flex-1"></div>
 

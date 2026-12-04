@@ -39,7 +39,7 @@ class StoreIndexEntryRequest extends FormRequest
             'note_id' => [
                 'required',
                 'integer',
-                Rule::exists('notes', 'id')->where('user_id', $userId)->where('type', NoteType::Note->value),
+                Rule::exists('notes', 'id')->where('user_id', $userId)->where('type', NoteType::Atomic->value),
                 Rule::unique('index_entries', 'note_id')->where('user_id', $userId)->where('keyword', $this->input('keyword')),
             ],
         ];
