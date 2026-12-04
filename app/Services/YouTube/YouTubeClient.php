@@ -109,7 +109,8 @@ class YouTubeClient
 
     /**
      * The json3 caption URL to use, preferring the uploader's English captions, then YouTube's automatic
-     * English ones, then captions in the video's own language.
+     * English ones, then captions in the video's own language. Machine translations (URLs with `tlang`)
+     * are skipped: YouTube answers those with 429 Too Many Requests.
      *
      * @param  array<string, list<array{ext?: string, url?: string}>>  $subtitles
      * @param  array<string, list<array{ext?: string, url?: string}>>  $automatic
@@ -120,16 +121,19 @@ class YouTubeClient
         unset($subtitles['live_chat']);
 
         $candidates = [
-            ...array_filter($subtitles, $english, ARRAY_FILTER_USE_KEY),
-            ...array_intersect_key($automatic, array_flip(['en-orig', 'en'])),
-            ...$subtitles,
-            ...array_filter($automatic, fn (string $language): bool => str_ends_with($language, '-orig'), ARRAY_FILTER_USE_KEY),
+            ...array_values(array_filter($subtitles, $english, ARRAY_FILTER_USE_KEY)),
+            $automatic['en-orig'] ?? [],
+            $automatic['en'] ?? [],
+            ...array_values($subtitles),
+            ...array_values(array_filter($automatic, fn (string $language): bool => str_ends_with($language, '-orig'), ARRAY_FILTER_USE_KEY)),
         ];
 
         foreach ($candidates as $formats) {
             foreach ($formats as $format) {
-                if (($format['ext'] ?? null) === 'json3' && is_string($format['url'] ?? null)) {
-                    return $format['url'];
+                $url = $format['url'] ?? null;
+
+                if (($format['ext'] ?? null) === 'json3' && is_string($url) && ! str_contains($url, 'tlang=')) {
+                    return $url;
                 }
             }
         }

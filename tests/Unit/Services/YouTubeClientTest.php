@@ -43,6 +43,16 @@ it('prefers the uploader\'s English captions, then automatic English, then the v
         ['de' => [['ext' => 'json3', 'url' => 'auto-de']], 'en-orig' => [['ext' => 'json3', 'url' => 'auto-en']]],
         'auto-en',
     ],
+    'original English before a translation' => [
+        [],
+        ['en' => [['ext' => 'json3', 'url' => 'timedtext?lang=ar&tlang=en']], 'en-orig' => [['ext' => 'json3', 'url' => 'timedtext?lang=en']]],
+        'timedtext?lang=en',
+    ],
+    'only a translation' => [
+        [],
+        ['en' => [['ext' => 'json3', 'url' => 'timedtext?lang=de&tlang=en']], 'de-orig' => [['ext' => 'json3', 'url' => 'timedtext?lang=de']]],
+        'timedtext?lang=de',
+    ],
     'uploaded in another language' => [
         ['fr' => [['ext' => 'json3', 'url' => 'uploaded-fr']]],
         ['fr-orig' => [['ext' => 'json3', 'url' => 'auto-fr']]],
