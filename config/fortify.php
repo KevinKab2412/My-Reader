@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureLoginEmailAllowed;
 use Laravel\Fortify\Features;
 
 return [
@@ -48,6 +49,8 @@ return [
     'username' => 'email',
 
     'email' => 'email',
+
+    'login_allowed_emails' => (string) env('LOGIN_ALLOWED_EMAILS', ''),
 
     /*
     |--------------------------------------------------------------------------
@@ -101,7 +104,7 @@ return [
     |
     */
 
-    'middleware' => ['web'],
+    'middleware' => ['web', EnsureLoginEmailAllowed::class],
 
     /*
     |--------------------------------------------------------------------------

@@ -57,6 +57,8 @@ class ProfileUpdateTest extends TestCase
 
         $this->assertSame('test@example.com', $user->refresh()->email);
 
+        config(['fortify.login_allowed_emails' => 'test@example.com']);
+
         $this->post(route('logout'));
 
         $this->post(route('login.store'), [

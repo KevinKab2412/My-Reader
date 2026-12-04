@@ -34,6 +34,7 @@ class TwoFactorChallengeTest extends TestCase
         ]);
 
         $user = User::factory()->withTwoFactor()->create();
+        config(['fortify.login_allowed_emails' => $user->email]);
 
         $this->post(route('login'), [
             'email' => $user->email,

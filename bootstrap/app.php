@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureLoginEmailAllowed;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
@@ -7,6 +8,8 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -15,6 +18,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->appendToPriorityList([ThrottleRequests::class, ThrottleRequestsWithRedis::class], EnsureLoginEmailAllowed::class);
+
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         // Highlight anchors must keep their exact whitespace to match the saved text.
