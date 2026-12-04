@@ -12,3 +12,40 @@ export type Note = {
     created_at: string;
     updated_at: string;
 };
+
+export type NoteBrief = { id: number; title: string };
+
+export type NoteRelation =
+    | 'up'
+    | 'next'
+    | 'same'
+    | 'supports'
+    | 'challenges'
+    | 'qualifies'
+    | 'extends'
+    | 'parallels';
+
+export type NoteLinkEntry = {
+    link_id: number;
+    relation: NoteRelation;
+    reason: string | null;
+    note: NoteBrief;
+};
+
+export type NoteNeighbourhood = {
+    trail: NoteBrief[];
+    up: NoteLinkEntry | null;
+    prev: NoteLinkEntry | null;
+    next: NoteLinkEntry | null;
+    down: NoteLinkEntry[];
+    same: NoteLinkEntry[];
+    connections: NoteLinkEntry[];
+    linkedFrom: NoteLinkEntry[];
+};
+
+export type NoteSearchResult = {
+    kind: 'note' | 'source' | 'fleeting';
+    id: number;
+    title: string;
+    snippet: string | null;
+};

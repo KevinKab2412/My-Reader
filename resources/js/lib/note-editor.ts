@@ -100,6 +100,8 @@ export function createNoteEditor(options: {
     element: HTMLElement;
     markdown: string;
     onChange: (markdown: string) => void;
+    /** Typing [[ asks to connect this note to another. */
+    onConnect?: () => void;
 }): Editor {
     const editor = new Editor({
         element: options.element,
@@ -119,6 +121,21 @@ export function createNoteEditor(options: {
             attributes: {
                 class: 'note-prose outline-none',
                 'aria-label': 'Note',
+            },
+            handleTextInput: (view, from, to, text) => {
+                if (
+                    text !== '[' ||
+                    !options.onConnect ||
+                    view.state.doc.textBetween(Math.max(0, from - 1), from) !==
+                        '['
+                ) {
+                    return false;
+                }
+
+                view.dispatch(view.state.tr.delete(from - 1, to));
+                options.onConnect();
+
+                return true;
             },
         },
         onCreate: ({ editor: current }) => ensureWritingSpace(current),

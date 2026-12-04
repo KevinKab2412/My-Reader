@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -67,6 +68,26 @@ class Note extends Model
     }
 
     /**
+     * Links this note makes to others.
+     *
+     * @return HasMany<NoteLink, $this>
+     */
+    public function outgoingLinks(): HasMany
+    {
+        return $this->hasMany(NoteLink::class, 'from_note_id');
+    }
+
+    /**
+     * Links other notes make to this one.
+     *
+     * @return HasMany<NoteLink, $this>
+     */
+    public function incomingLinks(): HasMany
+    {
+        return $this->hasMany(NoteLink::class, 'to_note_id');
+    }
+
+    /**
      * The text written under the note's "Idea" heading, as plain words.
      */
     public function ideaText(): string
@@ -79,12 +100,11 @@ class Note extends Model
     }
 
     /**
-     * Whether the note sits next to another note. Links between notes arrive with connections;
-     * until then no note is placed.
+     * Whether the note sits next to another note: under it, after it, beside it, or connected to it.
      */
     public function isPlaced(): bool
     {
-        return false;
+        return $this->outgoingLinks()->exists() || $this->incomingLinks()->exists();
     }
 
     /**

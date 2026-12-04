@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\LinkNotes;
+use App\Enums\NoteRelation;
 use App\Enums\NoteType;
 use App\Http\Requests\UpdateNoteRequest;
+use App\Http\Resources\NoteNeighbourhoodResource;
 use App\Http\Resources\NoteResource;
 use App\Models\Note;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -34,12 +38,25 @@ class NoteController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    /**
+     * Start a draft, optionally titled, or continuing the line of thought after another note.
+     */
+    public function store(Request $request, LinkNotes $linkNotes): RedirectResponse
     {
+        $validated = $request->validate([
+            'title' => ['nullable', 'string', 'max:200'],
+            'after' => ['nullable', 'integer', Rule::exists('notes', 'id')->where('user_id', $request->user()->id)->where('type', NoteType::Note->value)],
+        ]);
+
         $note = $request->user()->notes()->create([
             'type' => NoteType::Note,
+            'title' => filled($validated['title'] ?? null) ? trim($validated['title']) : null,
             'body' => Note::Template,
         ]);
+
+        if (isset($validated['after'])) {
+            $linkNotes->handle($note, $request->user()->notes()->findOrFail($request->integer('after')), NoteRelation::Next, null);
+        }
 
         return to_route('notes.show', $note);
     }
@@ -55,6 +72,7 @@ class NoteController extends Controller
         return Inertia::render('notes/Show', [
             'note' => new NoteResource($note),
             'missingForFiling' => $note->missingForFiling(),
+            'neighbourhood' => new NoteNeighbourhoodResource($note),
         ]);
     }
 

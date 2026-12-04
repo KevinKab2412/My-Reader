@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\NoteRelation;
 use App\Models\Note;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -42,6 +43,19 @@ describe('store', function () {
         $note = $user->notes()->sole();
         $response->assertRedirect(route('notes.show', $note));
         expect($note->body)->toBe(Note::Template)->and($note->filed_at)->toBeNull();
+    });
+
+    it('can start a titled note that continues another note\'s line of thought', function () {
+        $user = User::factory()->create();
+        $before = Note::factory()->for($user)->create();
+
+        $this->actingAs($user)->post(route('notes.store'), ['title' => ' Next step ', 'after' => $before->id]);
+
+        $note = $user->notes()->latest('id')->first();
+        expect($note->title)->toBe('Next step')
+            ->and($note->outgoingLinks()->sole())
+            ->relation->toBe(NoteRelation::Next)
+            ->to_note_id->toBe($before->id);
     });
 });
 

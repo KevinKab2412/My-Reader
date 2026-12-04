@@ -5,6 +5,7 @@
     import AppSidebar from '@/components/AppSidebar.svelte';
     import AppSidebarHeader from '@/components/AppSidebarHeader.svelte';
     import CaptureDialog from '@/components/notes/CaptureDialog.svelte';
+    import NoteSwitcher from '@/components/notes/NoteSwitcher.svelte';
     import { Toaster } from '@/components/ui/sonner';
     import type { BreadcrumbItem } from '@/types';
 
@@ -25,4 +26,5 @@
     </AppContent>
     <Toaster />
     <CaptureDialog />
+    <NoteSwitcher />
 </AppShell>
