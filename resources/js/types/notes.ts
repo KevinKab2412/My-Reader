@@ -49,3 +49,9 @@ export type NoteSearchResult = {
     title: string;
     snippet: string | null;
 };
+
+export type NoteReference = {
+    id: number;
+    quote: string;
+    item: { id: number; title: string; site: string | null } | null;
+};

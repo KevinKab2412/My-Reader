@@ -1,8 +1,10 @@
 <script lang="ts">
-    import { router } from '@inertiajs/svelte';
+    import { Link, router } from '@inertiajs/svelte';
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import { tick, untrack } from 'svelte';
-    import { destroy as destroyHighlight, update as updateHighlight } from '@/routes/highlights';
+    import { isMostlyQuoted } from '@/lib/overlap';
+    import { destroy as destroyHighlight, develop as developHighlight, update as updateHighlight } from '@/routes/highlights';
+    import { show as showNote } from '@/routes/notes';
     import { update as updateItem } from '@/routes/items';
     import type { Highlight, Item } from '@/types';
 
@@ -61,6 +63,11 @@
         router.patch(updateHighlight.url(highlight.id), { note: note || null }, { preserveScroll: true, preserveState: true, only: ['highlights'] });
     }
 
+    function develop(highlight: Highlight) {
+        saveNote(highlight);
+        router.post(developHighlight.url(highlight.id));
+    }
+
     function remove(highlight: Highlight) {
         router.delete(destroyHighlight.url(highlight.id), { preserveScroll: true, preserveState: true, only: ['highlights'] });
     }
@@ -68,10 +75,10 @@
 
 <div class="flex flex-col gap-4 text-sm">
     <label class="flex flex-col gap-1.5">
-        <span class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Document note</span>
+        <span class="text-xs font-medium tracking-wide text-muted-foreground uppercase">The main claim, in my words</span>
         <textarea
-            class="min-h-20 rounded-md border bg-background p-2 text-sm"
-            placeholder={item.kind === 'video' ? 'Notes on this video…' : 'Notes on this article…'}
+            class="min-h-20 rounded-md border bg-background p-2 font-serif text-[15px] leading-5.75"
+            placeholder={item.kind === 'video' ? 'What is this video saying, put the way you would explain it?' : 'What is this article saying, put the way you would explain it?'}
             bind:value={documentNote}
             onblur={saveDocumentNote}
         ></textarea>
@@ -101,15 +108,27 @@
                 {#if !located.has(highlight.id)}
                     <p class="mt-1 text-xs text-muted-foreground">This passage is no longer in the text.</p>
                 {/if}
-                <textarea
-                    class="mt-2 w-full rounded-md border bg-background p-2 text-sm"
-                    rows="2"
-                    placeholder="Add a note…"
-                    bind:value={notes[highlight.id]}
-                    onfocus={() => (activeId = highlight.id)}
-                    onblur={() => saveNote(highlight)}
-                ></textarea>
-                <div class="mt-1 flex justify-end">
+                <label class="mt-2 flex flex-col gap-1">
+                    <span class="text-xs font-medium">In my words</span>
+                    <textarea
+                        class="w-full rounded-md border bg-background p-2 font-serif text-[15px] leading-5.75"
+                        rows="2"
+                        placeholder="Say it the way you'd explain it to a friend…"
+                        bind:value={notes[highlight.id]}
+                        onfocus={() => (activeId = highlight.id)}
+                        onblur={() => saveNote(highlight)}
+                    ></textarea>
+                </label>
+                {#if isMostlyQuoted(notes[highlight.id] ?? '', highlight.quote)}
+                    <p class="mt-1.5 text-xs text-amber-700 dark:text-amber-500">Mostly the author's wording. Try saying it the way you'd explain it.</p>
+                {/if}
+                {#if highlight.developed_into}
+                    <div class="mt-2 flex flex-col gap-0.5 text-xs">
+                        <span class="text-muted-foreground">Developed into</span>
+                        <Link href={showNote.url(highlight.developed_into.id)} class="font-medium underline underline-offset-2">{highlight.developed_into.title}</Link>
+                    </div>
+                {/if}
+                <div class="mt-2 flex items-center justify-between gap-2">
                     <button
                         type="button"
                         class="inline-flex items-center gap-1 rounded p-1 text-xs text-muted-foreground hover:text-destructive"
@@ -117,6 +136,15 @@
                     >
                         <Trash2 class="size-3.5" /> Remove
                     </button>
+                    {#if !highlight.developed_into}
+                        <button
+                            type="button"
+                            class="h-7.5 rounded-md bg-primary px-2.5 text-[13px] font-medium text-primary-foreground hover:bg-primary/90"
+                            onclick={() => develop(highlight)}
+                        >
+                            Develop into a note →
+                        </button>
+                    {/if}
                 </div>
             </article>
         {:else}

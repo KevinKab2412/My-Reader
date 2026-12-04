@@ -396,7 +396,7 @@
                     {:else if item.fetch_status !== 'pending'}
                         <div class="flex flex-col items-start gap-3 rounded-md border border-dashed p-4 text-sm text-muted-foreground">
                             <p>
-                                No transcript could be fetched for this video. You can still watch it and take notes in the Notebook,
+                                No transcript could be fetched for this video. You can still watch it and take notes in the Source note,
                                 or paste the transcript to read and highlight it here.
                             </p>
                             <Button
@@ -455,7 +455,7 @@
 
     <aside class="w-full shrink-0 border-t lg:sticky lg:top-0 lg:h-[calc(100svh-4rem)] lg:w-80 lg:overflow-y-auto lg:border-t-0 lg:border-l">
         <div class="sticky top-0 z-10 flex border-b bg-background" role="tablist">
-            {#each [['info', 'Info'], ['notebook', `Notebook${highlights.length ? ` (${highlights.length})` : ''}`]] as [value, label] (value)}
+            {#each [['info', 'Info'], ['notebook', 'Source note']] as [value, label] (value)}
                 <button
                     type="button"
                     role="tab"

@@ -58,6 +58,7 @@
         if (onNotePage && row.kind === 'note') {
             switcher.open = false;
             connect.target = row;
+            connect.relation = null;
             connect.open = true;
         }
     }

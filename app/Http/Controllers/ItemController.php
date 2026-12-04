@@ -54,7 +54,7 @@ class ItemController extends Controller
 
         return Inertia::render('items/Show', [
             'item' => ItemResource::make($item),
-            'highlights' => HighlightResource::collection($item->highlights),
+            'highlights' => HighlightResource::collection($item->highlights()->with('developedInto')->get()),
         ]);
     }
 

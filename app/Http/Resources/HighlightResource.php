@@ -23,6 +23,7 @@ class HighlightResource extends JsonResource
             'suffix' => $this->suffix,
             'position' => $this->position,
             'note' => $this->note,
+            'developed_into' => $this->whenLoaded('developedInto', fn () => $this->developedInto ? NoteNeighbourhoodResource::brief($this->developedInto) : null),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

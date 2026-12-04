@@ -7,8 +7,9 @@
     import { formatDate } from '@/lib/format';
     import { connect } from '@/lib/notes-ui.svelte';
     import { destroy, file, index, show, store } from '@/routes/notes';
-    import { destroy as destroyLink } from '@/routes/notes/links';
-    import type { Note, NoteLinkEntry, NoteNeighbourhood, NoteRelation } from '@/types';
+    import { show as showItem } from '@/routes/items';
+    import { destroy as destroyLink, store as storeLink } from '@/routes/notes/links';
+    import type { Note, NoteBrief, NoteLinkEntry, NoteNeighbourhood, NoteReference, NoteRelation } from '@/types';
 
     type Need = 'title' | 'idea' | 'place';
 
@@ -16,13 +17,19 @@
         note,
         missingForFiling,
         neighbourhood,
+        references,
+        nearby,
         errors = {},
     }: {
         note: Note;
         missingForFiling: Need[];
         neighbourhood: NoteNeighbourhood;
+        references: NoteReference[];
+        nearby: NoteBrief[];
         errors?: Record<string, string>;
     } = $props();
+
+    let showPinned = $state(true);
 
     // svelte-ignore state_referenced_locally
     let title = $state(note.title ?? '');
@@ -75,9 +82,18 @@
         parallels: 'text-violet-800 dark:text-violet-400',
     };
 
-    function openConnect() {
-        connect.target = null;
+    function openConnect(relation: NoteRelation | null = null, target: NoteBrief | null = null) {
+        connect.target = target ? { kind: 'note', id: target.id, title: target.title, snippet: null } : null;
+        connect.relation = relation;
         connect.open = true;
+    }
+
+    function place(target: NoteBrief, relation: 'up' | 'next') {
+        router.post(
+            storeLink.url(note.id),
+            { to_note_id: target.id, relation },
+            { preserveScroll: true, only: ['neighbourhood', 'missingForFiling', 'nearby', 'errors'] },
+        );
     }
 
     function unlink(entry: NoteLinkEntry) {
@@ -138,14 +154,28 @@
                 </nav>
             {/if}
 
+            {#if references.length > 0 && !filed && showPinned}
+                {@const pinned = references[0]}
+                <div class="flex flex-col gap-2 rounded-md border border-yellow-200 bg-yellow-50 px-3.5 py-3 dark:border-yellow-900 dark:bg-yellow-950/40">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] leading-3.5 font-semibold tracking-[0.06em] text-yellow-800 uppercase dark:text-yellow-300">Developing from a highlight</span>
+                        <button type="button" class="text-xs text-yellow-700 hover:underline dark:text-yellow-400" onclick={() => (showPinned = false)}>Hide</button>
+                    </div>
+                    <p class="font-serif text-[15px] leading-5.75 text-yellow-950 dark:text-yellow-100">{pinned.quote}</p>
+                    <p class="text-xs text-yellow-700 dark:text-yellow-400">
+                        {pinned.item ? `${pinned.item.title}. ` : ''}The quote stays up here and is never copied into your note. It's already linked under References.
+                    </p>
+                </div>
+            {/if}
+
             {#key note.id}
-                <NoteWriter bind:this={writer} {note} bind:title bind:saving onConnect={openConnect} />
+                <NoteWriter bind:this={writer} {note} bind:title bind:saving onConnect={() => openConnect()} />
             {/key}
 
             <section class="flex flex-col gap-2.5">
                 <div class="flex items-center justify-between">
                     <h2 class="text-xs leading-4 font-semibold tracking-[0.06em] text-muted-foreground uppercase">Connections</h2>
-                    <button type="button" class="text-[13px] leading-4 hover:underline" onclick={openConnect}>
+                    <button type="button" class="text-[13px] leading-4 hover:underline" onclick={() => openConnect()}>
                         + Connect <span class="text-xs text-muted-foreground">[[</span>
                     </button>
                 </div>
@@ -174,42 +204,92 @@
                     <p class="text-[13px] text-muted-foreground">No connections yet. Say how this idea meets another, and why.</p>
                 {/each}
             </section>
+
+            {#if references.length > 0}
+                <section class="flex flex-col gap-2.5">
+                    <h2 class="text-xs leading-4 font-semibold tracking-[0.06em] text-muted-foreground uppercase">References</h2>
+                    {#each references as reference (reference.id)}
+                        <div class="flex flex-col gap-1 border-l-2 border-yellow-400 py-0.5 pl-3">
+                            <p class="font-serif text-[15px] leading-5.75 text-neutral-700 dark:text-neutral-300">{reference.quote}</p>
+                            {#if reference.item}
+                                <p class="text-xs text-muted-foreground">
+                                    {reference.item.title}{reference.item.site ? ` · ${reference.item.site}` : ''} ·
+                                    <Link href={showItem.url(reference.item.id)} class="hover:text-foreground">open source ↗</Link>
+                                </p>
+                            {/if}
+                        </div>
+                    {/each}
+                </section>
+            {/if}
         </div>
     </div>
 
     <aside class="flex w-75 shrink-0 flex-col gap-5.5 border-l px-4.5 py-5">
-        <div class="flex flex-col gap-1.5">
-            {@render railLabel('Up')}
-            {#if neighbourhood.up}
-                {@render noteLink(neighbourhood.up, true)}
-            {:else}
-                <button type="button" class="text-left text-sm leading-4.5 text-muted-foreground hover:text-foreground" onclick={openConnect}>
-                    Put it under a broader note…
-                </button>
-            {/if}
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-            {@render railLabel('Sequence')}
-            <div class="flex gap-2">
-                <span class="w-9 shrink-0 pt-px text-xs leading-4 text-muted-foreground">prev</span>
-                {#if neighbourhood.prev}
-                    {@render noteLink(neighbourhood.prev, true)}
-                {:else}
-                    <span class="text-sm leading-4.5 text-muted-foreground">—</span>
-                {/if}
+        {#if missingForFiling.includes('place') && !filed}
+            <div class="flex flex-col gap-1">
+                <h2 class="text-[15px] leading-4.5 font-semibold">Place this note</h2>
+                <p class="text-[13px] leading-4.75 text-muted-foreground">
+                    Where would you want to come across it again? A note joins your slip-box once it sits next to another note.
+                </p>
             </div>
-            <div class="flex gap-2">
-                <span class="w-9 shrink-0 pt-px text-xs leading-4 text-muted-foreground">next</span>
-                {#if neighbourhood.next}
-                    {@render noteLink(neighbourhood.next, false)}
+            <div class="flex flex-col gap-2">
+                <button type="button" class="flex h-8.5 items-center rounded-sm border px-2.5 text-left text-[13px] text-muted-foreground hover:bg-muted" onclick={() => openConnect('next')}>
+                    <span class="font-medium text-foreground">Comes after</span>&nbsp;a note it continues…
+                </button>
+                <button type="button" class="flex h-8.5 items-center rounded-sm border px-2.5 text-left text-[13px] text-muted-foreground hover:bg-muted" onclick={() => openConnect('up')}>
+                    <span class="font-medium text-foreground">Goes under</span>&nbsp;a broader note…
+                </button>
+            </div>
+            {#if nearby.length > 0}
+                <div class="flex flex-col gap-2">
+                    {@render railLabel('Notes that share words with this one')}
+                    {#each nearby as candidate (candidate.id)}
+                        <div class="flex flex-col gap-1.5 rounded-md border px-2.75 py-2.5">
+                            <Link href={show.url(candidate.id)} class="text-sm leading-4.5 font-medium hover:underline">{candidate.title}</Link>
+                            <div class="flex gap-3 text-xs text-muted-foreground">
+                                <button type="button" class="hover:text-foreground" onclick={() => place(candidate, 'next')}>After</button>
+                                <button type="button" class="hover:text-foreground" onclick={() => place(candidate, 'up')}>Under</button>
+                                <button type="button" class="hover:text-foreground" onclick={() => openConnect(null, candidate)}>Connect…</button>
+                            </div>
+                        </div>
+                    {/each}
+                </div>
+            {/if}
+        {:else}
+        <div class="flex flex-col gap-1.5">
+                {@render railLabel('Up')}
+                {#if neighbourhood.up}
+                    {@render noteLink(neighbourhood.up, true)}
                 {:else}
-                    <button type="button" class="text-left text-sm leading-4.5 text-muted-foreground hover:text-foreground" onclick={continueLine}>
-                        Continue this line of thought…
+                    <button type="button" class="text-left text-sm leading-4.5 text-muted-foreground hover:text-foreground" onclick={() => openConnect('up')}>
+                        Put it under a broader note…
                     </button>
                 {/if}
             </div>
-        </div>
+
+            <div class="flex flex-col gap-1.5">
+                {@render railLabel('Sequence')}
+                <div class="flex gap-2">
+                    <span class="w-9 shrink-0 pt-px text-xs leading-4 text-muted-foreground">prev</span>
+                    {#if neighbourhood.prev}
+                        {@render noteLink(neighbourhood.prev, true)}
+                    {:else}
+                        <span class="text-sm leading-4.5 text-muted-foreground">—</span>
+                    {/if}
+                </div>
+                <div class="flex gap-2">
+                    <span class="w-9 shrink-0 pt-px text-xs leading-4 text-muted-foreground">next</span>
+                    {#if neighbourhood.next}
+                        {@render noteLink(neighbourhood.next, false)}
+                    {:else}
+                        <button type="button" class="text-left text-sm leading-4.5 text-muted-foreground hover:text-foreground" onclick={continueLine}>
+                            Continue this line of thought…
+                        </button>
+                    {/if}
+                </div>
+            </div>
+
+        {/if}
 
         {#if neighbourhood.down.length > 0}
             <div class="flex flex-col gap-1.5">
@@ -250,11 +330,7 @@
             {#if filed}
                 <p class="text-[13px] leading-4.75 text-muted-foreground">In your slip-box since {formatDate(note.filed_at)}.</p>
             {:else}
-                {#if missingForFiling.includes('place')}
-                    <p class="text-[13px] leading-4.75 text-muted-foreground">
-                        A note joins your slip-box once it sits next to another note. Put it under one, continue one, or connect it.
-                    </p>
-                {:else if isAlone}
+                {#if isAlone && !missingForFiling.includes('place')}
                     <p class="text-[13px] leading-4.75 text-muted-foreground">This is your first note, so it doesn't need a place yet.</p>
                 {/if}
                 <button

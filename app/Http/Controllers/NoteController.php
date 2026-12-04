@@ -9,6 +9,7 @@ use App\Http\Requests\UpdateNoteRequest;
 use App\Http\Resources\NoteNeighbourhoodResource;
 use App\Http\Resources\NoteResource;
 use App\Models\Note;
+use App\Models\NoteReference;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -73,6 +74,12 @@ class NoteController extends Controller
             'note' => new NoteResource($note),
             'missingForFiling' => $note->missingForFiling(),
             'neighbourhood' => new NoteNeighbourhoodResource($note),
+            'references' => $note->references()->with('item')->get()->map(fn (NoteReference $reference): array => [
+                'id' => $reference->id,
+                'quote' => $reference->quote,
+                'item' => $reference->item ? ['id' => $reference->item->id, 'title' => $reference->item->title ?? $reference->item->url, 'site' => parse_url($reference->item->url, PHP_URL_HOST)] : null,
+            ]),
+            'nearby' => fn () => $note->filed_at === null && $note->missingForFiling() !== [] ? $note->nearby()->map(NoteNeighbourhoodResource::brief(...)) : [],
         ]);
     }
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DevelopHighlightController;
 use App\Http\Controllers\FeedController;
 use App\Http\Controllers\FeedItemsActionController;
 use App\Http\Controllers\HighlightController;
@@ -30,6 +31,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('items/{item}/highlights', [HighlightController::class, 'store'])->name('highlights.store');
     Route::patch('highlights/{highlight}', [HighlightController::class, 'update'])->name('highlights.update');
     Route::delete('highlights/{highlight}', [HighlightController::class, 'destroy'])->name('highlights.destroy');
+    Route::post('highlights/{highlight}/develop', DevelopHighlightController::class)->name('highlights.develop');
 
     Route::get('feeds', [FeedController::class, 'index'])->name('feeds.index');
     Route::post('feeds', [FeedController::class, 'store'])->name('feeds.store');

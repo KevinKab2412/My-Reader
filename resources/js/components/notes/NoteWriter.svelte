@@ -45,7 +45,7 @@
                 async: true,
                 preserveScroll: true,
                 preserveState: true,
-                only: ['note', 'missingForFiling'],
+                only: ['note', 'missingForFiling', 'nearby'],
                 onFinish: () => (saving = false),
             },
         );

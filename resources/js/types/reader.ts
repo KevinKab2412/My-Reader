@@ -47,6 +47,7 @@ export type Highlight = {
     suffix: string;
     position: number;
     note: string | null;
+    developed_into?: { id: number; title: string } | null;
     created_at: string | null;
 };
 

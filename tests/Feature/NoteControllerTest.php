@@ -149,3 +149,19 @@ describe('destroy', function () {
         expect(Note::find($note->id))->not->toBeNull();
     });
 });
+
+describe('nearby', function () {
+    it('suggests notes that share words with a draft that needs a place', function () {
+        $user = User::factory()->create();
+        $close = Note::factory()->for($user)->create(['title' => 'Highlighting creates an illusion of knowing', 'body' => "## Idea\n\nRecognition is mistaken for recall.", 'filed_at' => now()]);
+        Note::factory()->for($user)->create(['title' => 'Gardens need patience', 'body' => "## Idea\n\nSoil first.", 'filed_at' => now()]);
+        Note::factory()->create(['title' => 'Someone else on recognition', 'filed_at' => now()]);
+        $draft = Note::factory()->for($user)->create(['title' => 'Recognition feels like knowing', 'body' => "## Idea\n\nFamiliar text feels understood.", 'filed_at' => null]);
+
+        $this->actingAs($user)
+            ->get(route('notes.show', $draft))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('nearby', 1)
+                ->where('nearby.0', ['id' => $close->id, 'title' => 'Highlighting creates an illusion of knowing']));
+    });
+});

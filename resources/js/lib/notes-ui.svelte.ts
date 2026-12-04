@@ -1,14 +1,15 @@
 import { search } from '@/routes/notes';
-import type { NoteSearchResult } from '@/types';
+import type { NoteRelation, NoteSearchResult } from '@/types';
 
 /** The ⌘K switcher. */
 export const switcher = $state({ open: false });
 
-/** The Connect dialog on a note's page, optionally opened with a note already chosen. */
+/** The Connect dialog on a note's page, optionally opened with a note or a relation already chosen. */
 export const connect = $state<{
     open: boolean;
     target: NoteSearchResult | null;
-}>({ open: false, target: null });
+    relation: NoteRelation | null;
+}>({ open: false, target: null, relation: null });
 
 export async function searchNotes(
     params: Record<string, string>,

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Support\Carbon;
 
 /**
@@ -35,5 +36,15 @@ class Highlight extends Model
     public function item(): BelongsTo
     {
         return $this->belongsTo(Item::class);
+    }
+
+    /**
+     * The latest note developed from this highlight.
+     *
+     * @return HasOneThrough<Note, NoteReference, $this>
+     */
+    public function developedInto(): HasOneThrough
+    {
+        return $this->hasOneThrough(Note::class, NoteReference::class, 'highlight_id', 'id', 'id', 'note_id')->latest('note_references.id');
     }
 }

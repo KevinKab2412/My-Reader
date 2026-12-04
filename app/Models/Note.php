@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Enums\NoteType;
 use Database\Factories\NoteFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -34,6 +36,13 @@ class Note extends Model
      * The sections a new note starts with: the idea in my own words, then why I believe it.
      */
     public const string Template = "## Idea\n\n## Reasoning\n";
+
+    /**
+     * Words too common to say two notes are about the same thing.
+     *
+     * @var list<string>
+     */
+    private const array CommonWords = ['about', 'after', 'again', 'also', 'because', 'been', 'before', 'being', 'could', 'does', 'each', 'even', 'every', 'from', 'have', 'into', 'just', 'like', 'make', 'makes', 'more', 'most', 'much', 'only', 'other', 'over', 'same', 'should', 'some', 'such', 'than', 'that', 'their', 'them', 'then', 'there', 'these', 'they', 'this', 'those', 'through', 'very', 'want', 'what', 'when', 'where', 'which', 'while', 'will', 'with', 'without', 'would', 'your'];
 
     /** @use HasFactory<NoteFactory> */
     use HasFactory;
@@ -85,6 +94,50 @@ class Note extends Model
     public function incomingLinks(): HasMany
     {
         return $this->hasMany(NoteLink::class, 'to_note_id');
+    }
+
+    /**
+     * The passages this note draws on.
+     *
+     * @return HasMany<NoteReference, $this>
+     */
+    public function references(): HasMany
+    {
+        return $this->hasMany(NoteReference::class);
+    }
+
+    /**
+     * Filed notes that share the most words with this note's title and idea, as places it might sit.
+     *
+     * @return Collection<int, Note>
+     */
+    public function nearby(int $limit = 3): Collection
+    {
+        $words = Str::of($this->title.' '.$this->ideaText())
+            ->lower()
+            ->matchAll('/[\pL\pN]{4,}/u')
+            ->unique()
+            ->reject(fn (string $word): bool => in_array($word, self::CommonWords, true))
+            ->take(12)
+            ->values();
+
+        if ($words->isEmpty()) {
+            return new Collection;
+        }
+
+        return self::query()
+            ->where('user_id', $this->user_id)
+            ->where('type', NoteType::Note)
+            ->whereKeyNot($this->getKey())
+            ->where(function (Builder $query) use ($words): void {
+                foreach ($words as $word) {
+                    $query->orWhereLike('title', "%{$word}%")->orWhereLike('body', "%{$word}%");
+                }
+            })
+            ->get()
+            ->sortByDesc(fn (Note $note): int => $words->filter(fn (string $word): bool => Str::contains(Str::lower($note->title.' '.$note->body), $word))->count())
+            ->take($limit)
+            ->values();
     }
 
     /**

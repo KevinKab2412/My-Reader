@@ -49,7 +49,7 @@
             untrack(() => {
                 query = '';
                 reason = '';
-                relation = null;
+                relation = connect.relation;
                 errors = {};
                 target = connect.target;
                 void search();
@@ -90,6 +90,7 @@
     function close() {
         connect.open = false;
         connect.target = null;
+        connect.relation = null;
     }
 
     function submit() {
