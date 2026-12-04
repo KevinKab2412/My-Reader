@@ -1,22 +1,34 @@
 <script lang="ts">
     import { router } from '@inertiajs/svelte';
     import type { Editor } from '@tiptap/core';
-    import { onDestroy, onMount } from 'svelte';
+    import { mount, onDestroy, onMount, unmount } from 'svelte';
+    import { toast } from 'svelte-sonner';
+    import MarginThread from '@/components/notes/MarginThread.svelte';
+    import { passageAt, showMarginCards } from '@/lib/margin';
+    import type { MarginCard } from '@/lib/margin';
     import { createNoteEditor, focusFirstParagraph } from '@/lib/note-editor';
     import { update } from '@/routes/notes';
-    import type { Note } from '@/types';
+    import { reply, resolve, store as storeThread } from '@/routes/notes/threads';
+    import type { Note, NoteThread, ThreadKind } from '@/types';
 
     let {
         note,
         title = $bindable(),
         saving = $bindable(false),
+        threads = [],
+        marginReady = false,
         onConnect,
     }: {
         note: Note;
         title: string;
         saving?: boolean;
+        threads?: NoteThread[];
+        marginReady?: boolean;
         onConnect: () => void;
     } = $props();
+
+    /** How long a pause in writing lasts before an opted-in nudge may look at the paragraph. */
+    const nudgePause = 15000;
 
     // The editor owns the text once the note opens; later prop updates only refresh what's around it.
     // svelte-ignore state_referenced_locally
@@ -27,6 +39,113 @@
     let element = $state<HTMLDivElement | null>(null);
     let titleField = $state<HTMLTextAreaElement | null>(null);
     let editor: Editor | null = null;
+    let pending = $state<MarginCard[]>([]);
+    let pendingCount = 0;
+    let nudgeTimer: ReturnType<typeof setTimeout> | undefined;
+    let editorReady = $state(false);
+
+    const cards = $derived<MarginCard[]>([
+        ...threads.map((thread) => ({ key: `thread-${thread.id}-${thread.messages.length}`, anchor: thread, thread })),
+        ...pending,
+    ]);
+
+    $effect(() => {
+        if (editorReady && editor) {
+            showMarginCards(editor, cards);
+        }
+    });
+
+    /**
+     * Asks the margin about the selection or the paragraph being written. An empty Ask asks for
+     * one nudge, which may come back silent.
+     */
+    export function ask(question = '', kind: ThreadKind = question ? 'ask' : 'nudge', automatic = false) {
+        if (!marginReady) {
+            if (!automatic) {
+                toast.info('The margin is off. Add ANTHROPIC_API_KEY to .env to turn it on.');
+            }
+
+            return;
+        }
+
+        const passage = editor ? passageAt(editor.state) : null;
+
+        if (!passage) {
+            if (!automatic) {
+                toast.info('Put the cursor in a paragraph you have written, or select a passage, first.');
+            }
+
+            return;
+        }
+
+        if (automatic && threads.some((thread) => thread.kind === 'nudge')) {
+            return;
+        }
+
+        save();
+
+        const card: MarginCard = { key: `pending-${++pendingCount}`, anchor: passage, pending: kind };
+
+        if (!automatic) {
+            pending = [...pending, card];
+        }
+
+        router.post(
+            storeThread.url(note.id),
+            { ...passage, kind, question: question || null, automatic },
+            {
+                async: true,
+                preserveScroll: true,
+                preserveState: true,
+                only: ['threads'],
+                onFinish: () => (pending = pending.filter((candidate) => candidate !== card)),
+            },
+        );
+    }
+
+    function replyTo(threadId: number, body: string): Promise<boolean> {
+        const before = threads.find((thread) => thread.id === threadId)?.messages.length ?? 0;
+
+        return new Promise((done) => {
+            let succeeded = false;
+
+            router.post(
+                reply.url(threadId),
+                { body },
+                {
+                    async: true,
+                    preserveScroll: true,
+                    preserveState: true,
+                    only: ['threads'],
+                    // A margin that couldn't answer still redirects back, so keep the draft unless the thread grew.
+                    onSuccess: (page) => {
+                        const after = (page.props.threads as NoteThread[]).find((thread) => thread.id === threadId)?.messages.length ?? 0;
+                        succeeded = after > before;
+                    },
+                    onFinish: () => done(succeeded),
+                },
+            );
+        });
+    }
+
+    function resolveThread(threadId: number) {
+        router.post(resolve.url(threadId), {}, { async: true, preserveScroll: true, preserveState: true, only: ['threads'] });
+        editor?.commands.focus();
+    }
+
+    function renderCard(card: MarginCard, target: HTMLElement): () => void {
+        const component = mount(MarginThread, {
+            target,
+            props: {
+                card,
+                onReply: replyTo,
+                onResolve: resolveThread,
+                onKeepWriting: () => editor?.commands.focus(),
+            },
+        });
+
+        return () => void unmount(component);
+    }
 
     /** Sends any unsaved changes now. */
     export function save() {
@@ -61,6 +180,12 @@
         dirty = true;
         clearTimeout(timer);
         timer = setTimeout(save, 800);
+
+        clearTimeout(nudgeTimer);
+
+        if (note.nudges_enabled) {
+            nudgeTimer = setTimeout(() => ask('', 'nudge', true), nudgePause);
+        }
     }
 
     function fitTitle() {
@@ -92,7 +217,12 @@
                     changed();
                 },
                 onConnect,
+                margin: {
+                    onQuestion: () => ask('', 'question'),
+                    render: renderCard,
+                },
             });
+            editorReady = true;
         }
 
         if (!title) {
@@ -101,6 +231,7 @@
     });
 
     onDestroy(() => {
+        clearTimeout(nudgeTimer);
         save();
         editor?.destroy();
     });

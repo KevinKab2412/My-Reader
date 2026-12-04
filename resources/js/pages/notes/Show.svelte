@@ -2,14 +2,15 @@
     import { Link, router, setLayoutProps } from '@inertiajs/svelte';
     import X from '@lucide/svelte/icons/x';
     import AppHead from '@/components/AppHead.svelte';
+    import AskBar from '@/components/notes/AskBar.svelte';
     import ConnectDialog from '@/components/notes/ConnectDialog.svelte';
     import NoteWriter from '@/components/notes/NoteWriter.svelte';
     import { formatDate } from '@/lib/format';
     import { connect } from '@/lib/notes-ui.svelte';
-    import { destroy, file, index, show, store } from '@/routes/notes';
+    import { destroy, file, index, nudges, show, store } from '@/routes/notes';
     import { show as showItem } from '@/routes/items';
     import { destroy as destroyLink, store as storeLink } from '@/routes/notes/links';
-    import type { Note, NoteBrief, NoteLinkEntry, NoteNeighbourhood, NoteReference, NoteRelation } from '@/types';
+    import type { Note, NoteBrief, NoteLinkEntry, NoteNeighbourhood, NoteReference, NoteRelation, NoteThread } from '@/types';
 
     type Need = 'title' | 'idea' | 'place';
 
@@ -19,6 +20,8 @@
         neighbourhood,
         references,
         nearby,
+        threads = [],
+        marginReady = false,
         errors = {},
     }: {
         note: Note;
@@ -26,6 +29,8 @@
         neighbourhood: NoteNeighbourhood;
         references: NoteReference[];
         nearby: NoteBrief[];
+        threads?: NoteThread[];
+        marginReady?: boolean;
         errors?: Record<string, string>;
     } = $props();
 
@@ -46,6 +51,10 @@
     });
 
     const filed = $derived(note.filed_at !== null);
+
+    function toggleNudges() {
+        router.patch(nudges.url(note.id), { enabled: !note.nudges_enabled }, { async: true, preserveScroll: true, preserveState: true, only: ['note'] });
+    }
     const heading = $derived(title.trim() || 'New note');
     const isAlone = $derived(
         !neighbourhood.up &&
@@ -169,7 +178,7 @@
             {/if}
 
             {#key note.id}
-                <NoteWriter bind:this={writer} {note} bind:title bind:saving onConnect={() => openConnect()} />
+                <NoteWriter bind:this={writer} {note} {threads} {marginReady} bind:title bind:saving onConnect={() => openConnect()} />
             {/key}
 
             <section class="flex flex-col gap-2.5">
@@ -221,6 +230,8 @@
                     {/each}
                 </section>
             {/if}
+
+            <AskBar ready={marginReady} nudges={note.nudges_enabled ?? false} onAsk={(question) => writer?.ask(question)} onToggleNudges={toggleNudges} />
         </div>
     </div>
 

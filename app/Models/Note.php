@@ -26,10 +26,11 @@ use Illuminate\Support\Str;
  * @property string|null $capture
  * @property int|null $item_id
  * @property Carbon|null $filed_at
+ * @property bool $nudges_enabled
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['type', 'title', 'body', 'capture', 'item_id', 'filed_at'])]
+#[Fillable(['type', 'title', 'body', 'capture', 'item_id', 'filed_at', 'nudges_enabled'])]
 class Note extends Model
 {
     /**
@@ -55,6 +56,7 @@ class Note extends Model
         return [
             'type' => NoteType::class,
             'filed_at' => 'datetime',
+            'nudges_enabled' => 'boolean',
         ];
     }
 
@@ -64,6 +66,16 @@ class Note extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Conversations in this note's margin.
+     *
+     * @return HasMany<NoteThread, $this>
+     */
+    public function threads(): HasMany
+    {
+        return $this->hasMany(NoteThread::class);
     }
 
     /**

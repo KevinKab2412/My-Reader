@@ -3,6 +3,8 @@ import { Markdown } from '@tiptap/markdown';
 import { Plugin } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
+import { Margin } from '@/lib/margin';
+import type { MarginCard } from '@/lib/margin';
 
 const writingSpace = 'noteWritingSpace';
 
@@ -102,6 +104,11 @@ export function createNoteEditor(options: {
     onChange: (markdown: string) => void;
     /** Typing [[ asks to connect this note to another. */
     onConnect?: () => void;
+    /** Margin threads beneath passages, and ⌘↵ to start one. */
+    margin?: {
+        onQuestion: () => void;
+        render: (card: MarginCard, element: HTMLElement) => () => void;
+    };
 }): Editor {
     const editor = new Editor({
         element: options.element,
@@ -114,6 +121,7 @@ export function createNoteEditor(options: {
             }),
             Markdown,
             SectionPrompts,
+            ...(options.margin ? [Margin.configure(options.margin)] : []),
         ],
         content: options.markdown,
         contentType: 'markdown',

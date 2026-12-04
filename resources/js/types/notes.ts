@@ -9,6 +9,7 @@ export type Note = {
     idea: string;
     item?: { id: number; title: string } | null;
     filed_at: string | null;
+    nudges_enabled?: boolean;
     created_at: string;
     updated_at: string;
 };
@@ -54,4 +55,26 @@ export type NoteReference = {
     id: number;
     quote: string;
     item: { id: number; title: string; site: string | null } | null;
+};
+
+export type ThreadKind = 'question' | 'ask' | 'nudge';
+
+/** Where a margin thread sits: the passage it is about, with a little text either side. */
+export type MarginAnchor = {
+    quote: string;
+    prefix: string;
+    suffix: string;
+    position: number;
+};
+
+export type NoteThreadMessage = {
+    id: number;
+    role: 'user' | 'assistant';
+    content: string;
+};
+
+export type NoteThread = MarginAnchor & {
+    id: number;
+    kind: ThreadKind;
+    messages: NoteThreadMessage[];
 };

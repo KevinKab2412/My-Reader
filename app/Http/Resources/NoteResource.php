@@ -28,6 +28,7 @@ class NoteResource extends JsonResource
                 'title' => $this->item->title ?? $this->item->url,
             ] : null),
             'filed_at' => $this->filed_at?->toIso8601String(),
+            'nudges_enabled' => $this->nudges_enabled,
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

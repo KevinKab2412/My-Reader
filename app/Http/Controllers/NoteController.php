@@ -5,11 +5,14 @@ namespace App\Http\Controllers;
 use App\Actions\LinkNotes;
 use App\Enums\NoteRelation;
 use App\Enums\NoteType;
+use App\Enums\ThreadKind;
 use App\Http\Requests\UpdateNoteRequest;
 use App\Http\Resources\NoteNeighbourhoodResource;
 use App\Http\Resources\NoteResource;
 use App\Models\Note;
 use App\Models\NoteReference;
+use App\Models\NoteThread;
+use App\Models\NoteThreadMessage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -79,6 +82,19 @@ class NoteController extends Controller
                 'quote' => $reference->quote,
                 'item' => $reference->item ? ['id' => $reference->item->id, 'title' => $reference->item->title ?? $reference->item->url, 'site' => parse_url($reference->item->url, PHP_URL_HOST)] : null,
             ]),
+            'threads' => fn () => $note->threads()->whereNull('resolved_at')->with('messages')->oldest('id')->get()->map(fn (NoteThread $thread): array => [
+                'id' => $thread->id,
+                'kind' => $thread->kind,
+                'quote' => $thread->quote,
+                'prefix' => $thread->prefix ?? '',
+                'suffix' => $thread->suffix ?? '',
+                'position' => $thread->position,
+                'messages' => $thread->messages
+                    ->reject(fn (NoteThreadMessage $message, int $index): bool => $index === 0 && $thread->kind !== ThreadKind::Ask)
+                    ->map(fn (NoteThreadMessage $message): array => ['id' => $message->id, 'role' => $message->role, 'content' => $message->content])
+                    ->values(),
+            ]),
+            'marginReady' => NoteThreadController::isConfigured(),
             'nearby' => fn () => $note->filed_at === null && $note->missingForFiling() !== [] ? $note->nearby()->map(NoteNeighbourhoodResource::brief(...)) : [],
         ]);
     }

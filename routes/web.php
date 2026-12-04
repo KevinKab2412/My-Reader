@@ -12,6 +12,7 @@ use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\NoteController;
 use App\Http\Controllers\NoteLinkController;
 use App\Http\Controllers\NoteSearchController;
+use App\Http\Controllers\NoteThreadController;
 use App\Http\Controllers\SaveController;
 use Illuminate\Support\Facades\Route;
 
@@ -53,6 +54,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('notes/{note}', [NoteController::class, 'destroy'])->name('notes.destroy');
     Route::post('notes/{note}/file', [NoteController::class, 'file'])->name('notes.file');
     Route::post('notes/{note}/links', [NoteLinkController::class, 'store'])->name('notes.links.store');
+    Route::post('notes/{note}/threads', [NoteThreadController::class, 'store'])->name('notes.threads.store');
+    Route::patch('notes/{note}/nudges', [NoteThreadController::class, 'nudges'])->name('notes.nudges');
+    Route::post('notes/threads/{thread}/reply', [NoteThreadController::class, 'reply'])->name('notes.threads.reply');
+    Route::post('notes/threads/{thread}/resolve', [NoteThreadController::class, 'resolve'])->name('notes.threads.resolve');
 
     Route::get('save', [SaveController::class, 'create'])->name('save');
     Route::get('save/{item}', [SaveController::class, 'show'])->name('save.done');
