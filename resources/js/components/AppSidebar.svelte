@@ -3,6 +3,7 @@
     import FileText from '@lucide/svelte/icons/file-text';
     import House from '@lucide/svelte/icons/house';
     import Inbox from '@lucide/svelte/icons/inbox';
+    import NotebookText from '@lucide/svelte/icons/notebook-text';
     import PencilLine from '@lucide/svelte/icons/pencil-line';
     import Library from '@lucide/svelte/icons/library';
     import Settings2 from '@lucide/svelte/icons/settings-2';
@@ -23,7 +24,7 @@
     } from '@/components/ui/sidebar';
     import { capture } from '@/lib/capture.svelte';
     import { dashboard, library } from '@/routes';
-    import { inbox } from '@/routes/notes';
+    import { inbox, index as notesIndex } from '@/routes/notes';
     import { index as manageFeeds } from '@/routes/feeds';
 
     let {
@@ -94,6 +95,13 @@
                     icon: Inbox,
                     isActive: (path) => path === inbox.url(),
                     badge: () => (page.props.inboxCount as number | null) ?? 0,
+                },
+                {
+                    title: 'Notes',
+                    href: notesIndex.url(),
+                    icon: NotebookText,
+                    isActive: (path) => path.startsWith(notesIndex.url()) && path !== inbox.url(),
+                    badge: () => (page.props.notesCount as number | null) ?? 0,
                 },
             ],
         },

@@ -42,6 +42,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'notesCount' => fn (): ?int => $request->user()?->notes()->where('type', NoteType::Note)->count(),
             'inboxCount' => fn (): ?int => $request->user()?->notes()->where('type', NoteType::Fleeting)->count(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

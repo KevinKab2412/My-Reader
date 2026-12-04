@@ -14,7 +14,7 @@
     import AppHead from '@/components/AppHead.svelte';
     import SourceChip from '@/components/notes/SourceChip.svelte';
     import { captureAge } from '@/lib/format';
-    import { destroy, store } from '@/routes/notes/fleeting';
+    import { destroy, develop, store } from '@/routes/notes/fleeting';
     import type { Note } from '@/types';
 
     let { notes }: { notes: Note[] } = $props();
@@ -44,6 +44,10 @@
                 onError: (errors) => (error = errors.body ?? 'Could not keep this.'),
             },
         );
+    }
+
+    function developNote(note: Note) {
+        router.post(develop.url(note.id));
     }
 
     function letGo(note: Note) {
@@ -118,9 +122,8 @@
                     <div class="flex w-49 shrink-0 items-start justify-end gap-2">
                         <button
                             type="button"
-                            disabled
-                            title="Developing notes arrives with the note editor"
-                            class="h-8 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground disabled:opacity-50"
+                            class="h-8 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground hover:bg-primary/90"
+                            onclick={() => developNote(note)}
                         >
                             Develop →
                         </button>

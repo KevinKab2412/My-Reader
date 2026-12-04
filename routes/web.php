@@ -8,6 +8,7 @@ use App\Http\Controllers\InboxController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\ItemTranscriptController;
 use App\Http\Controllers\LibraryController;
+use App\Http\Controllers\NoteController;
 use App\Http\Controllers\SaveController;
 use Illuminate\Support\Facades\Route;
 
@@ -38,6 +39,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('notes/inbox', [InboxController::class, 'index'])->name('notes.inbox');
     Route::post('notes/fleeting', [InboxController::class, 'store'])->name('notes.fleeting.store');
     Route::delete('notes/fleeting/{note}', [InboxController::class, 'destroy'])->name('notes.fleeting.destroy');
+    Route::post('notes/fleeting/{note}/develop', [InboxController::class, 'develop'])->name('notes.fleeting.develop');
+    Route::get('notes', [NoteController::class, 'index'])->name('notes.index');
+    Route::post('notes', [NoteController::class, 'store'])->name('notes.store');
+    Route::get('notes/{note}', [NoteController::class, 'show'])->name('notes.show');
+    Route::patch('notes/{note}', [NoteController::class, 'update'])->name('notes.update');
+    Route::delete('notes/{note}', [NoteController::class, 'destroy'])->name('notes.destroy');
+    Route::post('notes/{note}/file', [NoteController::class, 'file'])->name('notes.file');
 
     Route::get('save', [SaveController::class, 'create'])->name('save');
     Route::get('save/{item}', [SaveController::class, 'show'])->name('save.done');

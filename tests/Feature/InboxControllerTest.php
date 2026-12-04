@@ -96,3 +96,30 @@ describe('destroy', function () {
         expect(Note::count())->toBe(1);
     });
 });
+
+describe('develop', function () {
+    it('turns a fleeting note into an empty draft, keeping the capture beside it', function () {
+        $note = Note::factory()->fleeting()->create(['body' => 'Collecting is not knowing.']);
+
+        $this->actingAs($note->user)
+            ->post(route('notes.fleeting.develop', $note))
+            ->assertRedirect(route('notes.show', $note));
+
+        expect($note->fresh())
+            ->type->toBe(NoteType::Note)
+            ->capture->toBe('Collecting is not knowing.')
+            ->body->toBe(Note::Template)
+            ->title->toBeNull()
+            ->filed_at->toBeNull();
+    });
+
+    it('refuses to develop someone else\'s capture', function () {
+        $note = Note::factory()->fleeting()->create();
+
+        $this->actingAs(User::factory()->create())
+            ->post(route('notes.fleeting.develop', $note))
+            ->assertNotFound();
+
+        expect($note->fresh()->type)->toBe(NoteType::Fleeting);
+    });
+});

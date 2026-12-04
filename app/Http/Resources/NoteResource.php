@@ -22,12 +22,14 @@ class NoteResource extends JsonResource
             'title' => $this->title,
             'body' => $this->body,
             'capture' => $this->capture,
+            'idea' => $this->ideaText(),
             'item' => $this->whenLoaded('item', fn () => $this->item ? [
                 'id' => $this->item->id,
                 'title' => $this->item->title ?? $this->item->url,
             ] : null),
             'filed_at' => $this->filed_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),
+            'updated_at' => $this->updated_at?->toIso8601String(),
         ];
     }
 }

@@ -45,6 +45,26 @@ class InboxController extends Controller
     }
 
     /**
+     * Develop a fleeting note into a draft note. The capture is kept beside the draft, never
+     * copied into it, so the note starts empty and is written in my own words.
+     */
+    public function develop(Note $note): RedirectResponse
+    {
+        Gate::authorize('update', $note);
+
+        abort_unless($note->type === NoteType::Fleeting, 404);
+
+        $note->update([
+            'type' => NoteType::Note,
+            'capture' => $note->body,
+            'body' => Note::Template,
+            'title' => null,
+        ]);
+
+        return to_route('notes.show', $note);
+    }
+
+    /**
      * Let a fleeting note go. Only captures can be let go this way; developed notes stay.
      */
     public function destroy(Note $note): RedirectResponse
