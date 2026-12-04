@@ -37,6 +37,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('feeds', [FeedController::class, 'index'])->name('feeds.index');
     Route::post('feeds', [FeedController::class, 'store'])->name('feeds.store');
+    Route::post('feeds/refresh-all', [FeedController::class, 'refreshAll'])->name('feeds.refresh-all');
     Route::get('feeds/{feed}', [FeedController::class, 'show'])->name('feeds.show');
     Route::post('feeds/{feed}/refresh', [FeedController::class, 'refresh'])->name('feeds.refresh');
     Route::delete('feeds/{feed}', [FeedController::class, 'destroy'])->name('feeds.destroy');

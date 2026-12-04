@@ -8,6 +8,7 @@
 
 <script lang="ts">
     import { Form, Link } from '@inertiajs/svelte';
+    import RefreshCw from '@lucide/svelte/icons/refresh-cw';
     import Rss from '@lucide/svelte/icons/rss';
     import Youtube from '@lucide/svelte/icons/circle-play';
     import AppHead from '@/components/AppHead.svelte';
@@ -15,7 +16,7 @@
     import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
     import { formatDate } from '@/lib/format';
-    import { show, store } from '@/routes/feeds';
+    import { refreshAll, show, store } from '@/routes/feeds';
     import type { Feed } from '@/types';
 
     let { feeds }: { feeds: Feed[] } = $props();
@@ -45,7 +46,19 @@
     </section>
 
     <section class="rounded-xl border">
-        <header class="border-b px-4 py-3 font-medium">Feeds you follow</header>
+        <header class="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+            <h2 class="font-medium">Feeds you follow</h2>
+            {#if feeds.length > 0}
+                <Form {...refreshAll.form()} options={{ preserveScroll: true }}>
+                    {#snippet children({ processing })}
+                        <Button type="submit" variant="outline" size="sm" disabled={processing}>
+                            <RefreshCw class={processing ? 'motion-safe:animate-spin' : ''} />
+                            {processing ? 'Refreshing…' : 'Refresh all'}
+                        </Button>
+                    {/snippet}
+                </Form>
+            {/if}
+        </header>
         {#each feeds as feed (feed.id)}
             <Link href={show.url(feed.id)} class="flex items-center gap-3 border-b border-sidebar-border/60 px-4 py-3 hover:bg-accent/50">
                 {#if feed.is_youtube}

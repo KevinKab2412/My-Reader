@@ -163,6 +163,46 @@ it('returns 404 for another user\'s feed', function () {
     $this->actingAs(User::factory()->create())->get(route('feeds.show', $feed))->assertNotFound();
 });
 
+describe('refresh all', function () {
+    it('imports new items immediately for my feeds even when one feed fails', function () {
+        config(['queue.default' => 'database']);
+
+        $user = User::factory()->create();
+        $unavailable = Feed::factory()->for($user)->create(['url' => 'https://offline.example/feed.xml']);
+        $blog = Feed::factory()->for($user)->create(['url' => 'https://slow.example/feed.xml']);
+        $channel = Feed::factory()->for($user)->create(['url' => 'https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv']);
+        $otherFeed = Feed::factory()->create(['last_fetched_at' => null]);
+
+        Http::fake([
+            $unavailable->url => Http::response('Down', 503),
+            $blog->url => Http::response(file_get_contents(fixture('rss.xml'))),
+            $channel->url => Http::response(file_get_contents(fixture('youtube-channel.xml'))),
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('feeds.refresh-all'))
+            ->assertRedirect(route('feeds.index'))
+            ->assertInertiaFlash('toast.type', 'warning')
+            ->assertInertiaFlash('toast.message', 'Refreshed 2 feeds. 1 feed failed.');
+
+        Http::assertSentCount(3);
+        $this->assertDatabaseCount('jobs', 0);
+        expect($unavailable->fresh()->last_error)->toContain('503')
+            ->and($blog->libraryItems()->count())->toBe(2)
+            ->and($channel->libraryItems()->count())->toBe(2)
+            ->and($otherFeed->fresh()->last_fetched_at)->toBeNull();
+    });
+
+    it('reports when there are no feeds to refresh', function () {
+        $this->actingAs(User::factory()->create())
+            ->post(route('feeds.refresh-all'))
+            ->assertRedirect(route('feeds.index'))
+            ->assertInertiaFlash('toast.message', 'No feeds to refresh.');
+
+        Http::assertNothingSent();
+    });
+});
+
 it('does not bring back items that were deleted or archived when the feed refreshes', function () {
     Http::fake(['https://slow.example/feed.xml' => Http::response(file_get_contents(fixture('rss.xml')))]);
     $feed = Feed::factory()->create(['url' => 'https://slow.example/feed.xml']);

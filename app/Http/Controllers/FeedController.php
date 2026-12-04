@@ -64,6 +64,39 @@ class FeedController extends Controller
         return back();
     }
 
+    public function refreshAll(Request $request): RedirectResponse
+    {
+        $refreshed = 0;
+        $failed = 0;
+
+        foreach ($request->user()->feeds()->lazyById() as $feed) {
+            RefreshFeed::dispatchSync($feed);
+
+            if ($feed->refresh()->last_error === null) {
+                $refreshed++;
+            } else {
+                $failed++;
+            }
+        }
+
+        if ($refreshed + $failed === 0) {
+            Inertia::flash('toast', ['type' => 'info', 'message' => 'No feeds to refresh.']);
+        } else {
+            $message = 'Refreshed '.$refreshed.' '.Str::plural('feed', $refreshed).'.';
+
+            if ($failed > 0) {
+                $message .= ' '.$failed.' '.Str::plural('feed', $failed).' failed.';
+            }
+
+            Inertia::flash('toast', [
+                'type' => $failed === 0 ? 'success' : ($refreshed === 0 ? 'error' : 'warning'),
+                'message' => $message,
+            ]);
+        }
+
+        return to_route('feeds.index');
+    }
+
     /**
      * Unsubscribe and delete every post the feed brought in, archived ones included, with their highlights.
      * They are removed for good so that subscribing again brings them back instead of skipping them as deleted.
