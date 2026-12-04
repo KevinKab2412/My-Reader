@@ -89,9 +89,8 @@ it('fills in a video\'s details and stores the English transcript when YouTube p
         ->title->toBe('Shaping a Boule')
         ->author->toBe('Bread Channel')
         ->transcript_status->toBe(TranscriptStatus::Available)
-        ->transcript->toBe([
-            ['start' => 0.5, 'text' => 'Today we shape a boule. Flour the bench lightly & turn the dough out. Tuck the edges underneath.'],
-        ]);
+        ->and($item->transcript)->toHaveCount(1)
+        ->and($item->transcript[0])->toMatchArray(['start' => 0.5, 'text' => 'Today we shape a boule. Flour the bench lightly & turn the dough out. Tuck the edges underneath.']);
 });
 
 it('stores the transcript of a video through yt-dlp', function () {
@@ -118,7 +117,14 @@ it('stores the transcript of a video through yt-dlp', function () {
 
     expect($item->refresh())
         ->transcript_status->toBe(TranscriptStatus::Available)
-        ->transcript->toBe([['start' => 0.08, 'text' => 'Today we shape a boule. Flour the bench lightly.']]);
+        ->transcript->toBe([[
+            'start' => 0.08,
+            'text' => 'Today we shape a boule. Flour the bench lightly.',
+            'lines' => [
+                ['start' => 0.08, 'text' => 'Today we shape a boule.'],
+                ['start' => 2.4, 'text' => 'Flour the bench lightly.'],
+            ],
+        ]]);
     Process::assertRan(fn ($process) => $process->command === ['/opt/tools/yt-dlp', '--dump-json', '--skip-download', '--no-playlist', '--no-warnings', 'https://www.youtube.com/watch?v=aaaaaaaaaaa']);
 });
 

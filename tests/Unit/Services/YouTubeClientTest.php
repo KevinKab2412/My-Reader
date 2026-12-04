@@ -5,7 +5,10 @@ use App\Services\YouTube\YouTubeClient;
 it('keeps timestamps that lead a pasted line', function () {
     expect(YouTubeClient::paragraphsFromText("1:02:03 Welcome back.\n\n0:05 Second part."))
         ->toEqual([
-            ['start' => 3723, 'text' => 'Welcome back. Second part.'],
+            ['start' => 3723, 'text' => 'Welcome back. Second part.', 'lines' => [
+                ['start' => 3723, 'text' => 'Welcome back.'],
+                ['start' => 5, 'text' => 'Second part.'],
+            ]],
         ]);
 });
 
@@ -28,6 +31,22 @@ it('starts a new paragraph once the text is long and a sentence ends', function 
 
     expect($paragraphs)->toHaveCount(2)
         ->and($paragraphs[1]['start'])->toBe(20.0);
+});
+
+it('keeps each caption line and its start time inside the paragraph', function () {
+    $paragraphs = YouTubeClient::paragraphs([
+        ['start' => 0.5, 'text' => 'Should this PR merge?'],
+        ['start' => 2.25, 'text' => 'Thanks to all the tools,'],
+    ]);
+
+    expect($paragraphs)->toBe([[
+        'start' => 0.5,
+        'text' => 'Should this PR merge? Thanks to all the tools,',
+        'lines' => [
+            ['start' => 0.5, 'text' => 'Should this PR merge?'],
+            ['start' => 2.25, 'text' => 'Thanks to all the tools,'],
+        ],
+    ]]);
 });
 
 it('prefers the uploader\'s English captions, then automatic English, then the video\'s own language', function (array $subtitles, array $automatic, ?string $expected) {

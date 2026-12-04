@@ -5,6 +5,7 @@
     import Highlighter from '@lucide/svelte/icons/highlighter';
     import LoaderCircle from '@lucide/svelte/icons/loader-circle';
     import MessageSquarePlus from '@lucide/svelte/icons/message-square-plus';
+    import ScrollText from '@lucide/svelte/icons/scroll-text';
     import { onDestroy, tick } from 'svelte';
     import AppHead from '@/components/AppHead.svelte';
     import InputError from '@/components/InputError.svelte';
@@ -13,6 +14,7 @@
     import { Button } from '@/components/ui/button';
     import { Skeleton } from '@/components/ui/skeleton';
     import { formatDate, formatTimestamp, readingTime } from '@/lib/format';
+    import { trackPlayer, type TrackedPlayer } from '@/lib/youtube-player';
     import {
         anchorFromRange,
         buildIndex,
@@ -58,8 +60,81 @@
     let activeId = $state<number | null>(null);
     let pending = $state<{ anchor: Anchor; top: number; left: number } | null>(null);
     let showTranscriptForm = $state(false);
+    let tracked: TrackedPlayer | null = null;
+    let currentTime = $state<number | null>(null);
+    let playing = $state(false);
+    let followVideo = $state(true);
 
     const hasTranscript = $derived((item.transcript?.length ?? 0) > 0);
+
+    /* Every timed piece of the transcript in order: caption lines, or whole paragraphs when a transcript has no line timings. */
+    const cues = $derived(
+        (item.transcript ?? []).flatMap((paragraph, p) =>
+            (paragraph.lines ?? [paragraph]).flatMap((line, l) => (line.start === null ? [] : [{ key: `${p}-${l}`, start: line.start }])),
+        ),
+    );
+
+    /** The cue the video is on: the last one that has started. */
+    const activeCue = $derived.by(() => {
+        if (currentTime === null) {
+            return null;
+        }
+
+        let active: string | null = null;
+
+        for (const cue of cues) {
+            if (cue.start > currentTime + 0.1) {
+                break;
+            }
+
+            active = cue.key;
+        }
+
+        return active;
+    });
+
+    /** The paragraph holding the active cue. */
+    const activeParagraph = $derived(activeCue === null ? null : Number(activeCue.split('-')[0]));
+
+    $effect(() => {
+        if (!player) {
+            return;
+        }
+
+        tracked = trackPlayer(
+            player,
+            (seconds) => (currentTime = seconds),
+            (isPlaying) => (playing = isPlaying),
+        );
+
+        return () => {
+            tracked?.destroy();
+            tracked = null;
+        };
+    });
+
+    /* Keep the line being spoken in view while the video plays, like a teleprompter: centred in the
+       space below the player when the player is pinned to the top of the window. */
+    $effect(() => {
+        const key = activeCue;
+
+        if (!key || !playing || !followVideo || !contentRoot) {
+            return;
+        }
+
+        const line = contentRoot.querySelector(`[data-cue="${key}"]`);
+
+        if (!line) {
+            return;
+        }
+
+        const covered = Math.max(0, player?.getBoundingClientRect().bottom ?? 0);
+        const rect = line.getBoundingClientRect();
+        const target = covered + (window.innerHeight - covered) / 2 - rect.height / 2;
+
+        window.scrollBy({ top: rect.top - target, behavior: 'smooth' });
+    });
+
     const meta = $derived(
         [item.author, item.source, formatDate(item.published_at), item.kind === 'article' ? readingTime(item.word_count) : null]
             .filter(Boolean)
@@ -165,6 +240,12 @@
                 return;
             }
         }
+
+        const start = (event.target as Element | null)?.closest<HTMLElement>('[data-start]')?.dataset.start;
+
+        if (start !== undefined) {
+            tracked?.seek(Number(start));
+        }
     }
 
     function createHighlight(withNote: boolean) {
@@ -201,8 +282,7 @@
     }
 
     function seek(seconds: number) {
-        player?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [seconds, true] }), '*');
-        player?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), '*');
+        tracked?.seek(seconds);
         player?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
 </script>
@@ -225,7 +305,7 @@
             </header>
 
             {#if item.kind === 'video' && item.video_id}
-                <div class="aspect-video w-full overflow-hidden rounded-lg bg-black">
+                <div class="z-10 aspect-video w-full overflow-hidden rounded-lg bg-black md:sticky md:top-0">
                     <iframe
                         bind:this={player}
                         class="size-full"
@@ -242,9 +322,16 @@
                         {#if item.fetch_status === 'pending'}
                             <span class="flex items-center gap-1 text-sm text-muted-foreground"><LoaderCircle class="size-4 animate-spin" /> Looking for captions…</span>
                         {:else}
-                            <Button variant="ghost" size="sm" onclick={() => (showTranscriptForm = !showTranscriptForm)}>
-                                {hasTranscript ? 'Replace transcript' : 'Paste transcript'}
-                            </Button>
+                            <div class="flex items-center gap-1">
+                                {#if cues.length > 0}
+                                    <Button variant="ghost" size="sm" aria-pressed={followVideo} onclick={() => (followVideo = !followVideo)}>
+                                        <ScrollText class="size-4" /> {followVideo ? 'Following video' : 'Follow video'}
+                                    </Button>
+                                {/if}
+                                <Button variant="ghost" size="sm" onclick={() => (showTranscriptForm = !showTranscriptForm)}>
+                                    {hasTranscript ? 'Replace transcript' : 'Paste transcript'}
+                                </Button>
+                            </div>
                         {/if}
                     </div>
 
@@ -280,7 +367,13 @@
                             data-testid="reader-content"
                         >
                             {#each item.transcript ?? [] as paragraph, i (i)}
-                                <p class="my-2!">
+                                <p
+                                    class={[
+                                        'my-2! -ml-4 border-l-[3px] pl-[13px] transition-[opacity,border-color] duration-300',
+                                        activeParagraph === i ? 'border-sky-500' : 'border-transparent',
+                                        playing && activeParagraph !== null && activeParagraph !== i && 'opacity-45',
+                                    ]}
+                                >
                                     {#if paragraph.start !== null}
                                         <button
                                             type="button"
@@ -288,7 +381,15 @@
                                             class="mr-2 rounded bg-muted px-1.5 py-0.5 font-sans text-xs text-muted-foreground tabular-nums hover:text-foreground"
                                             onclick={() => seek(paragraph.start ?? 0)}
                                         >{formatTimestamp(paragraph.start)}</button>
-                                    {/if}{paragraph.text}
+                                    {/if}{#each paragraph.lines ?? [paragraph] as line, l (l)}{#if l > 0}{' '}{/if}<span
+                                            data-cue={line.start === null ? undefined : `${i}-${l}`}
+                                            data-start={line.start ?? undefined}
+                                            class={[
+                                                'rounded-sm box-decoration-clone transition-colors duration-200',
+                                                line.start !== null && 'cursor-pointer hover:bg-sky-500/10',
+                                                activeCue === `${i}-${l}` &&
+                                                    'bg-sky-500/30 text-foreground shadow-[0_0_0_3px] shadow-sky-500/30 hover:bg-sky-500/30',
+                                            ]}>{line.text}</span>{/each}
                                 </p>
                             {/each}
                         </div>

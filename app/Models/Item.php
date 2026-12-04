@@ -35,7 +35,7 @@ use Illuminate\Support\Carbon;
  * @property bool $has_full_content
  * @property int|null $word_count
  * @property string|null $video_id
- * @property list<array{start: float|null, text: string}>|null $transcript
+ * @property list<array{start: float|null, text: string, lines?: list<array{start: float|null, text: string}>}>|null $transcript
  * @property TranscriptStatus|null $transcript_status
  * @property string|null $note
  * @property Carbon|null $location_changed_at

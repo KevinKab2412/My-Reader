@@ -45,7 +45,7 @@ class YouTubeClient
      * Caption downloads frequently come back empty (YouTube now gates them behind a proof-of-origin
      * token and blocks datacenter IPs), so callers must treat a null result as normal.
      *
-     * @return list<array{start: float|null, text: string}>|null
+     * @return list<array{start: float|null, text: string, lines?: list<array{start: float|null, text: string}>}>|null
      */
     public function transcript(string $videoId): ?array
     {
@@ -55,7 +55,7 @@ class YouTubeClient
     /**
      * Ask yt-dlp for the video's details, which list its caption tracks, then download the best track.
      *
-     * @return list<array{start: float, text: string}>|null
+     * @return list<array{start: float|null, text: string, lines: list<array{start: float|null, text: string}>}>|null
      */
     private function transcriptWithYtDlp(string $videoId): ?array
     {
@@ -166,7 +166,7 @@ class YouTubeClient
      * Read the caption track listed on the watch page. YouTube currently answers these requests with an
      * empty body, so this only helps if that changes.
      *
-     * @return list<array{start: float, text: string}>|null
+     * @return list<array{start: float|null, text: string, lines: list<array{start: float|null, text: string}>}>|null
      */
     private function transcriptFromWatchPage(string $videoId): ?array
     {
@@ -277,8 +277,11 @@ class YouTubeClient
     }
 
     /**
-     * @param  list<array{start: float, text: string}>  $lines
-     * @return list<array{start: float|null, text: string}>
+     * Group caption lines into paragraphs. Each paragraph keeps its lines and their start times so the
+     * reader can follow along with the video; its text is always the lines joined by single spaces.
+     *
+     * @param  list<array{start: float|null, text: string}>  $lines
+     * @return list<array{start: float|null, text: string, lines: list<array{start: float|null, text: string}>}>
      */
     public static function paragraphs(array $lines): array
     {
@@ -287,12 +290,13 @@ class YouTubeClient
 
         foreach ($lines as $line) {
             if ($current === null) {
-                $current = $line;
+                $current = [...$line, 'lines' => [$line]];
 
                 continue;
             }
 
             $current['text'] .= ' '.$line['text'];
+            $current['lines'][] = $line;
 
             $length = mb_strlen($current['text']);
 
@@ -313,7 +317,7 @@ class YouTubeClient
      * Turn pasted transcript text into paragraphs. Timestamps such as "1:23" (on their own line, as
      * YouTube's transcript panel copies them, or leading a line) become paragraph start times.
      *
-     * @return list<array{start: float|null, text: string}>
+     * @return list<array{start: float|null, text: string, lines?: list<array{start: float|null, text: string}>}>
      */
     public static function paragraphsFromText(string $text): array
     {

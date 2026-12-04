@@ -16,7 +16,14 @@ it('stores a transcript copied from YouTube\'s transcript panel as timed paragra
 
     expect($item->fresh())
         ->transcript_status->toBe(TranscriptStatus::Pasted)
-        ->transcript->toEqual([['start' => 0, 'text' => 'Today we shape a boule. Flour the bench lightly.']]);
+        ->transcript->toEqual([[
+            'start' => 0,
+            'text' => 'Today we shape a boule. Flour the bench lightly.',
+            'lines' => [
+                ['start' => 0, 'text' => 'Today we shape a boule.'],
+                ['start' => 3, 'text' => 'Flour the bench lightly.'],
+            ],
+        ]]);
 });
 
 it('rejects a transcript for an article', function () {

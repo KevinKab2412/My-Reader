@@ -20,9 +20,14 @@ export type ItemSummary = {
     feed_id: number | null;
 };
 
-export type TranscriptParagraph = {
+export type TranscriptLine = {
     start: number | null;
     text: string;
+};
+
+/** A paragraph's text is its lines joined by single spaces. Older transcripts have no lines. */
+export type TranscriptParagraph = TranscriptLine & {
+    lines?: TranscriptLine[];
 };
 
 export type Item = ItemSummary & {
