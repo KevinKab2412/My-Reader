@@ -243,6 +243,21 @@ describe('destroy', function () {
         $this->assertSoftDeleted($item);
     });
 
+    it('treats deleting an already deleted item as done', function () {
+        $item = Item::factory()->create();
+        $item->delete();
+        $deletedAt = $item->fresh()->deleted_at;
+        $this->travel(5)->minutes();
+
+        $this->actingAs($item->user)
+            ->from(route('library'))
+            ->delete(route('items.destroy', $item))
+            ->assertRedirect(route('library'))
+            ->assertInertiaFlash('toast.message', 'Deleted.');
+
+        expect($item->fresh()->deleted_at->equalTo($deletedAt))->toBeTrue();
+    });
+
     it('returns 404 when deleting another user\'s item', function () {
         $item = Item::factory()->create();
 

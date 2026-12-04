@@ -73,11 +73,16 @@ class ItemController extends Controller
         return back();
     }
 
+    /**
+     * Delete an item. Deleting one that is already deleted (from a stale page or a repeated click) is harmless.
+     */
     public function destroy(Request $request, Item $item): RedirectResponse
     {
         Gate::authorize('delete', $item);
 
-        $item->delete();
+        if (! $item->trashed()) {
+            $item->delete();
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Deleted.']);
 
