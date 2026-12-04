@@ -4,6 +4,7 @@ use App\Http\Controllers\FeedController;
 use App\Http\Controllers\FeedItemsActionController;
 use App\Http\Controllers\HighlightController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\InboxController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\ItemTranscriptController;
 use App\Http\Controllers\LibraryController;
@@ -33,6 +34,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('feeds/{feed}/refresh', [FeedController::class, 'refresh'])->name('feeds.refresh');
     Route::delete('feeds/{feed}', [FeedController::class, 'destroy'])->name('feeds.destroy');
     Route::post('feeds/{feed}/items/action', FeedItemsActionController::class)->name('feeds.items.action');
+
+    Route::get('notes/inbox', [InboxController::class, 'index'])->name('notes.inbox');
+    Route::post('notes/fleeting', [InboxController::class, 'store'])->name('notes.fleeting.store');
+    Route::delete('notes/fleeting/{note}', [InboxController::class, 'destroy'])->name('notes.fleeting.destroy');
 
     Route::get('save', [SaveController::class, 'create'])->name('save');
     Route::get('save/{item}', [SaveController::class, 'show'])->name('save.done');

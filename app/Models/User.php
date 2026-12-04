@@ -66,6 +66,14 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * @return HasMany<Note, $this>
+     */
+    public function notes(): HasMany
+    {
+        return $this->hasMany(Note::class);
+    }
+
+    /**
      * The secret the bookmarklet carries, so only it can save pages without a click in the save window.
      */
     public function bookmarkletToken(): string

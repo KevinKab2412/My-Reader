@@ -2,6 +2,8 @@
     import { Link, page } from '@inertiajs/svelte';
     import FileText from '@lucide/svelte/icons/file-text';
     import House from '@lucide/svelte/icons/house';
+    import Inbox from '@lucide/svelte/icons/inbox';
+    import PencilLine from '@lucide/svelte/icons/pencil-line';
     import Library from '@lucide/svelte/icons/library';
     import Settings2 from '@lucide/svelte/icons/settings-2';
     import Youtube from '@lucide/svelte/icons/circle-play';
@@ -19,7 +21,9 @@
         SidebarMenuButton,
         SidebarMenuItem,
     } from '@/components/ui/sidebar';
+    import { capture } from '@/lib/capture.svelte';
     import { dashboard, library } from '@/routes';
+    import { inbox } from '@/routes/notes';
     import { index as manageFeeds } from '@/routes/feeds';
 
     let {
@@ -81,6 +85,18 @@
                 },
             ],
         },
+        {
+            label: 'Notes',
+            entries: [
+                {
+                    title: 'Inbox',
+                    href: inbox.url(),
+                    icon: Inbox,
+                    isActive: (path) => path === inbox.url(),
+                    badge: () => (page.props.inboxCount as number | null) ?? 0,
+                },
+            ],
+        },
     ];
 </script>
 
@@ -137,6 +153,19 @@
     </SidebarContent>
 
     <SidebarFooter>
+        <SidebarMenu>
+            <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Capture a thought">
+                    {#snippet children(props)}
+                        <button {...props} type="button" class={props.class} onclick={() => (capture.open = true)}>
+                            <PencilLine class="size-4 shrink-0" />
+                            <span class="flex-1">Capture a thought</span>
+                            <kbd class="font-sans text-xs text-muted-foreground">⌘⇧K</kbd>
+                        </button>
+                    {/snippet}
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+        </SidebarMenu>
         <NavUser />
     </SidebarFooter>
 </Sidebar>

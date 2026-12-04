@@ -51,3 +51,49 @@ export function formatTimestamp(seconds: number): string {
 
     return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
+
+export type CaptureAge = { label: string; detail: string; overdue: boolean };
+
+/**
+ * How long a fleeting note has waited. Captures should be processed within a day or two, so
+ * anything two or more days old is overdue.
+ */
+export function captureAge(iso: string, now: Date = new Date()): CaptureAge {
+    const date = new Date(iso);
+    const time = date
+        .toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+        .toLowerCase();
+    const startOfDay = (d: Date) =>
+        new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const days = Math.round((startOfDay(now) - startOfDay(date)) / 86400000);
+    const minutes = Math.max(
+        0,
+        Math.floor((now.getTime() - date.getTime()) / 60000),
+    );
+
+    if (days >= 2) {
+        return { label: `${days} days`, detail: 'overdue', overdue: true };
+    }
+
+    if (days === 1) {
+        return { label: 'Yesterday', detail: time, overdue: false };
+    }
+
+    if (minutes < 60) {
+        return {
+            label: minutes < 1 ? 'Just now' : `${minutes}m ago`,
+            detail: time,
+            overdue: false,
+        };
+    }
+
+    if (minutes < 180) {
+        return {
+            label: `${Math.floor(minutes / 60)}h ago`,
+            detail: time,
+            overdue: false,
+        };
+    }
+
+    return { label: 'Today', detail: time, overdue: false };
+}
