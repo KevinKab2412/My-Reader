@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Services\YouTube\YouTube;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreFeedRequest extends FormRequest
@@ -28,13 +29,9 @@ class StoreFeedRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $url = trim((string) $this->input('url'));
+        $url = YouTube::expandChannelShorthand(trim((string) $this->input('url')));
 
-        if (preg_match('/^@[\w.-]+$/', $url)) {
-            $url = 'https://www.youtube.com/'.$url;
-        } elseif (preg_match('/^UC[A-Za-z0-9_-]{22}$/', $url)) {
-            $url = 'https://www.youtube.com/channel/'.$url;
-        } elseif ($url !== '' && ! preg_match('#^[a-z][a-z0-9+.-]*://#i', $url) && str_contains($url, '.')) {
+        if ($url !== '' && ! preg_match('#^[a-z][a-z0-9+.-]*://#i', $url) && str_contains($url, '.')) {
             $url = 'https://'.$url;
         }
 

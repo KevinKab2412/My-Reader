@@ -29,3 +29,16 @@ it('builds a channel feed URL only from a UC channel id', function () {
         ->toBe('https://www.youtube.com/feeds/videos.xml?channel_id=UC_x5XG1OV2P6uZZ5FSM9Ttw')
         ->and(YouTube::channelFeedUrl('https://www.youtube.com/@GoogleDevelopers'))->toBeNull();
 });
+
+it('recognises YouTube channel pages', function (string $url, bool $isChannel) {
+    expect(YouTube::isChannelUrl($url))->toBe($isChannel);
+})->with([
+    'handle' => ['https://www.youtube.com/@betterstack', true],
+    'handle tab' => ['https://www.youtube.com/@betterstack/videos', true],
+    'channel id' => ['https://www.youtube.com/channel/UC_x5XG1OV2P6uZZ5FSM9Ttw', true],
+    'old custom name' => ['https://youtube.com/c/GoogleDevelopers', true],
+    'old user name' => ['https://m.youtube.com/user/GoogleDevelopers', true],
+    'video' => ['https://www.youtube.com/watch?v=aZBP6Ay8YX4', false],
+    'short' => ['https://www.youtube.com/shorts/aZBP6Ay8YX4', false],
+    'other site' => ['https://slow.example/@bread', false],
+]);

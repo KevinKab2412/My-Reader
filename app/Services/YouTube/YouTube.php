@@ -54,6 +54,30 @@ class YouTube
     }
 
     /**
+     * Expand shorthand for a channel (a bare @handle or UC… channel ID) into its youtube.com address.
+     */
+    public static function expandChannelShorthand(string $input): string
+    {
+        return match (true) {
+            (bool) preg_match('/^@[\w.-]+$/', $input) => 'https://www.youtube.com/'.$input,
+            (bool) preg_match('/^UC[A-Za-z0-9_-]{22}$/', $input) => 'https://www.youtube.com/channel/'.$input,
+            default => $input,
+        };
+    }
+
+    /**
+     * Whether the URL is a YouTube channel page (by @handle, channel ID, or an old /c/ or /user/ name)
+     * rather than a single video.
+     */
+    public static function isChannelUrl(string $url): bool
+    {
+        $parts = parse_url(trim($url));
+        $host = strtolower(preg_replace('/^(www|m)\./', '', $parts['host'] ?? '') ?? '');
+
+        return $host === 'youtube.com' && (bool) preg_match('#^/(@[\w.-]+|channel/UC[A-Za-z0-9_-]{22}|c/[^/]+|user/[^/]+)(/|$)#', $parts['path'] ?? '');
+    }
+
+    /**
      * The ID of the channel that uploaded the video on a watch page.
      */
     public static function channelIdFromWatchPage(string $html): ?string

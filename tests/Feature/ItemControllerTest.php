@@ -7,6 +7,7 @@ use App\Jobs\FetchItemContent;
 use App\Models\Feed;
 use App\Models\Item;
 use App\Models\User;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -110,6 +111,27 @@ describe('store', function () {
         expect($item->fresh()->fetch_status)->toBe(FetchStatus::Pending);
         Queue::assertPushed(FetchItemContent::class, fn (FetchItemContent $job) => $job->item->is($item));
     });
+
+    it('subscribes to a YouTube channel pasted into the save box instead of saving its page', function (string $input) {
+        Queue::fake([FetchItemContent::class]);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://www.youtube.com/@breadchannel' => Http::response('<html><head><link rel="alternate" type="application/rss+xml" href="https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv"></head></html>'),
+            'https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv' => Http::response(file_get_contents(fixture('youtube-channel.xml'))),
+        ]);
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->post(route('items.store'), ['url' => $input]);
+
+        $feed = $user->feeds()->sole();
+        $response->assertRedirect(route('feeds.show', $feed));
+        expect($feed->title)->toBe('Bread Channel')
+            ->and($user->items()->whereNull('feed_id')->count())->toBe(0);
+        Queue::assertNotPushed(FetchItemContent::class);
+    })->with([
+        'channel link' => ['https://www.youtube.com/@breadchannel'],
+        'bare handle' => ['@breadchannel'],
+    ]);
 
     it('redirects guests to the login page', function () {
         $this->post(route('items.store'), ['url' => 'https://slow.example/bread'])->assertRedirect(route('login'));

@@ -14,7 +14,7 @@
                 name="url"
                 type="text"
                 inputmode="url"
-                placeholder="Paste a link to an article, blog post or YouTube video…"
+                placeholder="Paste a link to an article, blog post, YouTube video or channel…"
                 aria-label="URL to save"
                 autocomplete="off"
                 required

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Services\YouTube\YouTube;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ClipUrlRequest extends FormRequest
@@ -30,7 +31,7 @@ class ClipUrlRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $url = trim((string) $this->input('url'));
+        $url = YouTube::expandChannelShorthand(trim((string) $this->input('url')));
 
         if ($url !== '' && ! preg_match('#^[a-z][a-z0-9+.-]*://#i', $url) && str_contains($url, '.')) {
             $url = 'https://'.$url;

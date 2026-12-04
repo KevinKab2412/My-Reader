@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\ClipUrl;
+use App\Actions\SubscribeToFeed;
 use App\Enums\FetchStatus;
 use App\Enums\ItemLocation;
 use App\Http\Requests\ClipUrlRequest;
@@ -11,6 +12,7 @@ use App\Http\Resources\HighlightResource;
 use App\Http\Resources\ItemResource;
 use App\Jobs\FetchItemContent;
 use App\Models\Item;
+use App\Services\YouTube\YouTube;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -19,8 +21,15 @@ use Inertia\Response;
 
 class ItemController extends Controller
 {
-    public function store(ClipUrlRequest $request, ClipUrl $clipUrl): RedirectResponse
+    /**
+     * Save a link to the library. A YouTube channel link subscribes to the channel's feed instead.
+     */
+    public function store(ClipUrlRequest $request, ClipUrl $clipUrl, SubscribeToFeed $subscribe): RedirectResponse
     {
+        if (YouTube::isChannelUrl($request->validated('url'))) {
+            return $subscribe->handle($request->user(), $request->validated('url'));
+        }
+
         $item = $clipUrl->handle($request->user(), $request->validated('url'), $request->validated('title'));
 
         if ($request->boolean('from_bookmarklet')) {

@@ -2,20 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\SubscribeToFeed;
 use App\Enums\ItemLocation;
 use App\Http\Requests\StoreFeedRequest;
 use App\Http\Resources\FeedResource;
 use App\Http\Resources\ItemSummaryResource;
 use App\Jobs\RefreshFeed;
 use App\Models\Feed;
-use App\Services\Feeds\FeedDiscovery;
-use App\Services\Feeds\FeedImporter;
-use App\Services\Feeds\FeedNotFoundException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -30,34 +26,9 @@ class FeedController extends Controller
         ]);
     }
 
-    public function store(StoreFeedRequest $request, FeedDiscovery $discovery, FeedImporter $importer): RedirectResponse
+    public function store(StoreFeedRequest $request, SubscribeToFeed $subscribe): RedirectResponse
     {
-        try {
-            ['url' => $url, 'feed' => $parsed] = $discovery->discover($request->validated('url'));
-        } catch (FeedNotFoundException $exception) {
-            throw ValidationException::withMessages(['url' => $exception->getMessage()]);
-        }
-
-        $feed = $request->user()->feeds()->firstWhere('url', $url);
-
-        if ($feed !== null) {
-            Inertia::flash('toast', ['type' => 'info', 'message' => 'You already follow '.$feed->title.'.']);
-
-            return to_route('feeds.show', $feed);
-        }
-
-        $feed = $request->user()->feeds()->create([
-            'title' => Str::limit($parsed->title, 250),
-            'url' => $url,
-            'site_url' => $parsed->siteUrl,
-            'is_youtube' => str_starts_with($url, 'https://www.youtube.com/feeds/'),
-        ]);
-
-        $count = $importer->import($feed, $parsed);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Subscribed to '.$feed->title.' ('.$count.' items).']);
-
-        return to_route('feeds.show', $feed);
+        return $subscribe->handle($request->user(), $request->validated('url'));
     }
 
     public function show(Feed $feed): Response
